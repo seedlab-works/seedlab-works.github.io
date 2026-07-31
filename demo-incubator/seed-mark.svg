@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" role="img" aria-label="发芽的种子">
+  <rect width="72" height="72" rx="16" fill="#fdf8ee"/>
+  <path d="M36 55c-10 0-17-7-17-17 0-11 8-20 17-25 9 5 17 14 17 25 0 10-7 17-17 17Z" fill="#e8590c"/>
+  <path d="M36 39c0-13 7-21 19-23-1 12-7 19-19 23Zm0 0c0-10-6-16-16-17 1 10 6 15 16 17Z" fill="#2b8a3e"/>
+  <path d="M36 35v22" stroke="#1b2f24" stroke-width="4" stroke-linecap="round"/>
+</svg>

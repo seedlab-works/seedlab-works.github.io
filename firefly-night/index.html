@@ -1,0 +1,2756 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>萤火虫计划 · P0</title>
+<style>
+  :root{
+    --ink: rgba(226, 232, 236, .92);
+    --ink-dim: rgba(226, 232, 236, .55);
+    --ink-faint: rgba(226, 232, 236, .3);
+    --serif: Georgia, "STSong", "SimSun", "Noto Serif SC", serif;
+    --sans: -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  }
+  *{ margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ height:100%; overflow:hidden; background:#04060a; }
+  body{ font-family: var(--sans); color: var(--ink); }
+  #sky{ position:fixed; top:0; right:0; bottom:0; left:0; inset:0; display:block; cursor:default; touch-action:none; }
+
+  /* ---------- 通用淡入淡出 ---------- */
+  .fade{ opacity:0; transition:opacity 2.4s ease; pointer-events:none; }
+  .fade.show{ opacity:1; }
+  .fade.interactive.show{ pointer-events:auto; }
+
+  /* ---------- 开场低语 ---------- */
+  #whisper{
+    position:fixed; left:50%; top:38%; transform:translateX(-50%);
+    font-family:var(--serif); font-size:17px; letter-spacing:.18em;
+    color:var(--ink-dim); text-align:center; line-height:2.2;
+    text-shadow:0 0 24px rgba(0,0,0,.8); white-space:nowrap;
+  }
+  #whisper small{ display:block; font-size:11px; letter-spacing:.3em; color:var(--ink-faint); font-family:var(--sans); }
+
+  /* ---------- 入场邀请 ---------- */
+  #invite{
+    position:fixed; left:50%; bottom:14%; transform:translateX(-50%);
+    font-family:var(--serif); font-size:15px; letter-spacing:.22em;
+    color:var(--ink-dim); cursor:pointer; padding:14px 26px;
+    border:1px solid rgba(226,232,236,.12); border-radius:999px;
+    background:rgba(8,12,18,.35); backdrop-filter: blur(2px);
+    transition:opacity 2.4s ease, border-color .6s ease, color .6s ease;
+  }
+  #invite:hover{ border-color:rgba(255,236,170,.35); color:var(--ink); }
+
+  /* ---------- 主操作:折一只纸萤火虫 ---------- */
+  #foldBtn{
+    position:fixed; left:50%; bottom:34px; transform:translateX(-50%);
+    font-size:13px; letter-spacing:.28em; color:var(--ink-dim);
+    cursor:pointer; padding:12px 22px 12px 26px; border-radius:999px;
+    border:1px solid rgba(226,232,236,.1); background:rgba(8,12,18,.3);
+    transition:opacity 2.4s ease, border-color .6s, color .6s;
+  }
+  #foldBtn:hover{ border-color:rgba(255,236,170,.3); color:var(--ink); }
+
+  /* ---------- 写信面板 ---------- */
+  .panel{
+    position:fixed; left:50%; top:50%; transform:translate(-50%,-50%) scale(.98);
+    width:calc(100vw - 48px); max-width:480px;   /* 老内核 fallback */
+    width:min(480px, calc(100vw - 48px));
+    background:rgba(10,14,20,.92); border:1px solid rgba(226,232,236,.1);
+    border-radius:14px; padding:28px 26px 22px;
+    box-shadow:0 20px 80px rgba(0,0,0,.6);
+    opacity:0; pointer-events:none;
+    transition:opacity .9s ease, transform .9s ease;
+  }
+  .panel{ z-index:60; }   /* 面板必须压住演示按钮,避免「收下」和按钮重叠误触 */
+  .panel.show{ opacity:1; pointer-events:auto; transform:translate(-50%,-50%) scale(1); }
+  .panel h3{ font-family:var(--serif); font-weight:normal; font-size:15px; letter-spacing:.2em; color:var(--ink-dim); margin-bottom:18px; }
+  .panel .hint{ font-size:11px; color:var(--ink-faint); letter-spacing:.1em; line-height:1.9; margin-top:14px; }
+  #paperText{
+    width:100%; height:96px; resize:none; background:transparent;
+    border:none; border-bottom:1px solid rgba(226,232,236,.14);
+    color:var(--ink); font-size:15px; line-height:1.9; font-family:var(--sans);
+    letter-spacing:.05em; outline:none; padding-bottom:8px;
+  }
+  #paperText::placeholder{ color:var(--ink-faint); }
+  #charCount{ text-align:right; font-size:10px; color:var(--ink-faint); margin-top:6px; }
+  .moods{ display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
+  .mood{
+    font-size:12px; letter-spacing:.15em; color:var(--ink-dim);
+    padding:6px 14px; border-radius:999px; border:1px solid rgba(226,232,236,.12);
+    cursor:pointer; transition:all .4s;
+  }
+  .mood.sel{ border-color:rgba(255,236,170,.5); color:#ffecaa; background:rgba(255,236,170,.06); }
+  .panel .actions{ display:flex; justify-content:space-between; align-items:center; margin-top:22px; }
+  .btn{
+    font-size:13px; letter-spacing:.25em; cursor:pointer; padding:10px 24px;
+    border-radius:999px; border:1px solid rgba(226,232,236,.14);
+    background:transparent; color:var(--ink-dim); font-family:var(--sans);
+    transition:all .4s;
+  }
+  .btn:hover{ color:var(--ink); border-color:rgba(226,232,236,.3); }
+  .btn.warm{ border-color:rgba(255,236,170,.3); color:#f5e6b0; }
+  .btn.warm:hover{ border-color:rgba(255,236,170,.6); background:rgba(255,236,170,.05); }
+  .btn.ghost{ border-color:transparent; }
+  .btn:disabled{ opacity:.3; cursor:default; }
+
+  /* ---------- 接住的纸萤火虫卡片 ---------- */
+  #catchPanel .letter{
+    font-family:var(--serif); font-size:16px; line-height:2.1; letter-spacing:.06em;
+    color:var(--ink); padding:6px 2px 2px; min-height:66px;
+  }
+  #catchPanel .meta{ font-size:11px; color:var(--ink-faint); letter-spacing:.15em; margin-top:14px; }
+  .replies{ display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+
+  /* ---------- 守夜人卡片 ---------- */
+  #watchPanel{ border-color:rgba(160,220,230,.18); }
+  #watchPanel h3{ color:rgba(178,225,235,.8); }
+  #watchPanel .letter{ font-family:var(--serif); font-size:14px; line-height:2.2; letter-spacing:.08em; color:rgba(205,230,236,.85); }
+  .aiBadge{
+    display:inline-block; font-size:10px; letter-spacing:.2em; color:rgba(150,215,228,.9);
+    border:1px solid rgba(150,215,228,.35); border-radius:4px; padding:2px 8px; margin-left:10px;
+    vertical-align:middle; font-family:var(--sans);
+  }
+
+  /* ---------- 轻语提示(toast) ---------- */
+  #toasts{ position:fixed; top:44px; left:50%; transform:translateX(-50%); width:min(560px, 92vw); text-align:center; pointer-events:none; z-index:30; }
+  .toast{
+    font-family:var(--serif); font-size:14px; letter-spacing:.14em; line-height:2;
+    color:var(--ink-dim); text-shadow:0 0 20px rgba(0,0,0,.9);
+    opacity:0; transition:opacity 2s ease; margin-bottom:10px;
+  }
+  .toast.show{ opacity:1; }
+  .toast .ai{ font-size:11px; color:rgba(150,215,228,.75); letter-spacing:.2em; }
+
+  /* ---------- 黎明 ---------- */
+  #dawn{
+    position:fixed; top:0; right:0; bottom:0; left:0; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; z-index:40; opacity:0; pointer-events:none; transition:opacity 4s ease;
+  }
+  #dawn.show{ opacity:1; pointer-events:auto; }
+  #dawn .big{ font-family:var(--serif); font-size:20px; font-size:clamp(17px,3.4vw,24px); letter-spacing:.22em; color:rgba(70,62,52,.85); line-height:2.6; }
+  #dawn .stats{ font-size:12px; letter-spacing:.2em; color:rgba(70,62,52,.55); margin-top:26px; line-height:2.4; font-family:var(--serif); }
+  #dawn .btn{ margin-top:48px; border-color:rgba(70,62,52,.25); color:rgba(70,62,52,.7); }
+  #dawn .btn:hover{ border-color:rgba(70,62,52,.5); color:rgba(70,62,52,.95); }
+
+  /* ---------- 蜡烛悬浮框 ---------- */
+  #candlePop{
+    position:fixed; z-index:25; transform:translate(-50%,-120%);
+    background:rgba(10,14,20,.94); border:1px solid rgba(226,232,236,.12);
+    border-radius:10px; padding:14px 18px; text-align:center;
+    opacity:0; pointer-events:none; transition:opacity .5s ease;
+    box-shadow:0 12px 48px rgba(0,0,0,.55);
+  }
+  #candlePop.show{ opacity:1; pointer-events:auto; }
+  #candlePop .who{ font-size:11px; letter-spacing:.2em; color:var(--ink-faint); margin-bottom:10px; }
+
+  /* ---------- 演示角落 ---------- */
+  #demo{
+    position:fixed; right:14px; bottom:14px; z-index:50; display:flex; flex-direction:column; gap:6px; align-items:flex-end;
+    opacity:.35; transition:opacity .4s;
+  }
+  #demo:hover{ opacity:1; }
+  #demo .dbtn{
+    font-size:10px; letter-spacing:.15em; color:var(--ink-faint); cursor:pointer;
+    border:1px solid rgba(226,232,236,.1); border-radius:6px; padding:5px 10px;
+    background:rgba(8,12,18,.5);
+  }
+  #demo .dbtn:hover{ color:var(--ink-dim); border-color:rgba(226,232,236,.25); }
+  #demo .tag{ font-size:9px; letter-spacing:.25em; color:var(--ink-faint); }
+
+  #about{
+    position:fixed; left:14px; bottom:14px; z-index:50; font-size:10px; letter-spacing:.18em;
+    color:rgba(226,232,236,.18); cursor:pointer; transition:color .4s;
+  }
+  #about:hover{ color:var(--ink-faint); }
+
+  @media (prefers-reduced-motion: reduce){
+    .fade, .panel, .toast, #dawn{ transition-duration:.5s; }
+  }
+  /* flex gap 的老内核 fallback(Chromium<84) */
+  @supports not (gap: 8px){
+    .moods .mood, .replies .mood{ margin:4px 8px 4px 0; }
+    #demo .dbtn{ margin-top:6px; }
+  }
+  /* 触屏设备:没有 hover,演示按钮保持可见、加大可点面积 */
+  @media (hover: none){
+    #demo{ opacity:.8; }
+    #demo .dbtn{ font-size:12px; padding:10px 14px; }
+    #about{ font-size:9px; max-width:62vw; line-height:1.7; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="sky" aria-label="夜空。每一只萤火虫代表一个人。"></canvas>
+
+<div id="whisper" class="fade"></div>
+<div id="invite" class="fade interactive">你想被看见吗?</div>
+<div id="foldBtn" class="fade interactive">✉ 折一只纸萤火虫</div>
+
+<!-- 写信 -->
+<div id="writePanel" class="panel" role="dialog" aria-label="折一只纸萤火虫">
+  <h3>写下一句话,折成纸萤火虫,放它去飞。</h3>
+  <textarea id="paperText" maxlength="140" placeholder="它不会飞向谁,它只是会被某个同样醒着的人遇见。"></textarea>
+  <div id="charCount">140</div>
+  <div class="moods" id="moodRow"></div>
+  <div class="hint">纸萤火虫不认识地址,不带姓名。它会飞很多程,任何遇见它的人都可以收下它,或者让它继续飞。</div>
+  <div class="actions">
+    <button class="btn ghost" id="writeCancel">还没想好</button>
+    <button class="btn warm" id="writeGo">放 飞</button>
+  </div>
+</div>
+
+<!-- 接住 -->
+<div id="catchPanel" class="panel" role="dialog" aria-label="一只纸萤火虫停在你手心">
+  <h3>一只纸萤火虫停在了你的手心。</h3>
+  <div class="letter" id="catchText"></div>
+  <div class="meta" id="catchMeta"></div>
+  <div class="hint" id="catchHint">收下它,或者让它继续飞——放走不是冷漠,是替它找那个能接住它的人。如果它一直没被接住,守夜人会在天亮前接住它。</div>
+  <div class="replies" id="replyRow" style="display:none"></div>
+  <div class="actions">
+    <button class="btn" id="catchFly">让它继续飞</button>
+    <button class="btn warm" id="catchKeep">收 下</button>
+  </div>
+</div>
+
+<!-- 年龄门槛(真人池前置,圆桌决议) -->
+<div id="agePanel" class="panel" role="dialog" aria-label="年龄确认">
+  <h3>这片夜空开始有真人了。</h3>
+  <div class="letter" style="font-size:14px;line-height:2.1;">真人内容需要你已满 18 岁。<br>如果还没有——夜空的一切依然为你亮着,只是纸萤火虫暂时只在你自己的夜里飞。</div>
+  <div class="actions">
+    <button class="btn ghost" id="ageNo">还没有</button>
+    <button class="btn warm" id="ageYes">我已满 18 岁</button>
+  </div>
+</div>
+
+<!-- 听一句话(圆桌决议:界面无功能命名) -->
+<div id="listenPanel" class="panel" role="dialog" aria-label="TA 今晚带着一句话">
+  <h3 id="listenTitle">TA 今晚带着一句话。</h3>
+  <div class="letter" id="listenText" style="font-family:var(--serif);font-size:16px;line-height:2.1;min-height:66px;"></div>
+  <div class="meta" id="listenMeta" style="font-size:11px;color:var(--ink-faint);letter-spacing:.15em;margin-top:14px;"></div>
+  <div class="actions">
+    <button class="btn ghost" id="listenLeave">离 开</button>
+    <button class="btn warm" id="listenSit">陪 TA 坐一会儿</button>
+  </div>
+</div>
+
+<!-- 守夜人 -->
+<div id="watchPanel" class="panel" role="dialog" aria-label="守夜人,一个明确标注的 AI 角色">
+  <h3>守夜人 <span class="aiBadge">AI · 不是真人</span></h3>
+  <div class="letter">我是守夜人。我是程序,不是人——但我读你的字是认真的。<br>
+  当一只纸萤火虫飞了很久都没有人接住,我会接住它,陪它飞一段,再放回夜空。它不会坠落。<br>
+  凌晨的时候,我一直都在。</div>
+  <div class="actions">
+    <button class="btn" id="watchClose">晚 安</button>
+  </div>
+</div>
+
+<!-- 蜡烛 -->
+<div id="candlePop">
+  <div class="who" id="candleWho">一只萤火虫</div>
+  <button class="btn warm" id="candleGive">🕯 为 TA 留一根蜡烛</button>
+  <div class="hint" id="candleHint" style="margin-top:10px">你的光会暗一瞬。TA 不会知道是谁。</div>
+</div>
+
+<!-- 黎明 -->
+<div id="dawn">
+  <div class="big" id="dawnBig"></div>
+  <div class="stats" id="dawnStats"></div>
+  <button class="btn" id="backNight">回到夜晚(演示)</button>
+</div>
+
+<div id="toasts"></div>
+
+<div id="demo">
+  <div class="tag">演 示</div>
+  <div class="dbtn" id="demoDawn">☀ 快进这一夜,直到天亮</div>
+  <div class="dbtn" id="demoIncoming">✉ 让一只纸萤火虫飞来</div>
+  <div class="dbtn" id="demoManta">◠ 让蝠鲼游过</div>
+  <div class="dbtn" id="demoVoice">🎙 对夜空说一句(9秒·本地)</div>
+  <div class="dbtn" id="demoWear">◦ 今晚带一句话</div>
+  <div class="dbtn" id="demoLantern">🏮 今晚,替我提灯</div>
+  <div class="dbtn" id="demoTide">≈ 同一片潮水(双指)</div>
+  <div class="dbtn" id="demoGuide">✋ 手势指南</div>
+  <div class="dbtn" id="demoMotion" style="display:none">✨ 恢复夜空的流动</div>
+</div>
+<div id="about">萤火虫计划 · P0 原型 — 此夜空为单机演示,萤火虫为模拟;正式版里,每一只都是真人。</div>
+
+<script>
+"use strict";
+/* =========================================================
+   萤火虫计划 · P0 单机氛围原型
+   零依赖单文件 · Canvas 2D
+   哲学:暗是潮汐不是差评 / 没有人要求你回应 / 钱和光绝缘
+   ========================================================= */
+
+/* ---------- 小工具 ---------- */
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b) => Math.min(b, Math.max(a,v));
+const lerp  = (a,b,t) => a + (b-a)*t;
+const rand  = (a,b) => a + Math.random()*(b-a);
+let REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+/* 部分手机开省电模式会误报「减少动效」把夜空冻住——允许用户手动恢复 */
+try{ if(localStorage.getItem("ff_motion")==="on") REDUCED = false; }catch(e){}
+/* 手机端诊断:任何脚本错误都轻声说出来,不再沉默地坏掉 */
+window.addEventListener("error", ev=>{
+  try{ whisperToast("⚠ 出错了:" + (ev.message||"未知错误"), 9000); }catch(_){}
+});
+
+/* 轻量 value noise(一维,按 seed 区分通道) */
+function nHash(seed, i){
+  const s = Math.sin(seed*127.1 + i*311.7) * 43758.5453;
+  return s - Math.floor(s);
+}
+function noise1(seed, x){
+  const i = Math.floor(x), f = x - i;
+  const u = f*f*(3-2*f);
+  return lerp(nHash(seed,i), nHash(seed,i+1), u);
+}
+
+/* ---------- 持久状态 ---------- */
+const SAVE_KEY = "firefly_p0_v1";
+function loadState(){
+  try{
+    const raw = localStorage.getItem(SAVE_KEY);
+    if(raw) return JSON.parse(raw);
+  }catch(e){}
+  return {
+    joined:false, seenIntro:false,
+    brightness:20,               // 内部值 5-100,永不显示数字
+    lastVisit:0,
+    candleDate:"",               // 今天是否已用蜡烛
+    releases:[],                 // {id,text,mood,at,events:[{at,type,done}]}
+    caughtCount:0, passedCount:0, candlesGiven:0,
+    pendingGifts:0               // 离线时收到的蜡烛(模拟)
+  };
+}
+const S = loadState();
+function save(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }catch(e){} }
+
+/* 亮度衰减:每日 -8%,下限 5,永不清零(夜空宪法·第六条) */
+(function decay(){
+  const now = Date.now();
+  if(S.lastVisit){
+    const days = (now - S.lastVisit) / 86400000;
+    if(days > 0.04){
+      const floor = 5;
+      S.brightness = floor + (S.brightness - floor) * Math.pow(0.92, days);
+      S.brightness = clamp(S.brightness, floor, 100);
+    }
+    /* 离场超过 6 小时:有几率有人为你留了一点光(模拟·瞬间一) */
+    if(S.joined && (now - S.lastVisit) > 6*3600e3 && Math.random() < 0.65){
+      S.pendingGifts = 1;
+    }
+  }
+  const returning = S.seenIntro;
+  S._returning = returning;
+  S.lastVisit = now; save();
+})();
+
+function addLight(v){ S.brightness = clamp(S.brightness + v, 5, 100); save(); }
+
+/* ---------- 画布 ---------- */
+const canvas = $("sky");
+const ctx = canvas.getContext("2d");
+let W=0, H=0, DPR=1;
+let dprCap = 1.5;
+function resize(){
+  DPR = Math.min(window.devicePixelRatio||1, dprCap);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W*DPR; canvas.height = H*DPR;
+  canvas.style.width = W+"px"; canvas.style.height = H+"px";
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+addEventListener("resize", resize); resize();
+
+/* 光晕贴图:离屏预渲染径向渐变(三层假 bloom) */
+function makeGlow(stops, size=128){
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const g = c.getContext("2d");
+  const grad = g.createRadialGradient(size/2,size/2,0, size/2,size/2,size/2);
+  for(const [p,col] of stops) grad.addColorStop(p,col);
+  g.fillStyle = grad; g.fillRect(0,0,size,size);
+  return c;
+}
+const TEX = {
+  human: makeGlow([[0,"rgba(255,250,190,1)"],[0.08,"rgba(255,235,120,.8)"],[0.25,"rgba(170,255,150,.22)"],[1,"rgba(80,180,120,0)"]]),
+  me:    makeGlow([[0,"rgba(255,246,214,1)"],[0.1,"rgba(255,224,150,.85)"],[0.3,"rgba(255,200,120,.2)"],[1,"rgba(200,140,80,0)"]]),
+  watch: makeGlow([[0,"rgba(225,248,252,1)"],[0.09,"rgba(170,225,238,.7)"],[0.3,"rgba(120,190,210,.16)"],[1,"rgba(80,150,180,0)"]]),
+  paper: makeGlow([[0,"rgba(255,240,205,1)"],[0.1,"rgba(255,210,140,.85)"],[0.32,"rgba(255,170,100,.2)"],[1,"rgba(200,110,60,0)"]]),
+  dim:   makeGlow([[0,"rgba(190,200,190,.8)"],[0.12,"rgba(150,170,140,.4)"],[0.4,"rgba(90,120,90,.08)"],[1,"rgba(50,80,60,0)"]]),
+};
+
+/* ---------- 世界 ---------- */
+const MOBILE = /Mobi|Android|iPhone/i.test(navigator.userAgent);
+const TOUCH = matchMedia("(hover: none)").matches || MOBILE;
+const IFRAMED = (function(){ try{ return window.top !== window.self; }catch(e){ return true; } })();
+const N_FIREFLY = MOBILE ? 55 : 90;
+const N_STARS = 130;
+
+const stars = Array.from({length:N_STARS}, () => ({
+  x:Math.random(), y:Math.random()*0.9, r:rand(.3,1.1), a:rand(.08,.35), tw:rand(.2,.9), ph:rand(0,7)
+}));
+
+function makeFly(kind){
+  const depth = rand(0.25, 1);         // 景深:远的小而暗、动得慢
+  return {
+    kind, depth,                       // human | dim | watch | me
+    x:rand(0,1)*W, y:rand(0,1)*H,
+    vx:0, vy:0,
+    seed:rand(0,1000), phase:rand(0,7),
+    theta:rand(0,7),                   // 呼吸角(自积累,才能被同频耦合)
+    phaseNudge:0, near:0,
+    base: (kind==="dim" ? rand(.10,.2) : rand(.4,.9)) * lerp(.35,1,depth),
+    size: (kind==="watch" ? rand(46,54) : rand(24,42)) * lerp(.45,1,depth),
+    breath: rand(1.2,2.5),             // 呼吸角速度(周期≥2.4s,光敏安全;差异放大到可辨认)
+    shy: rand(0.6,1.4),                // 性格:有的怕人,有的胆大
+    attention:0,
+    gift:0,                            // 被蜡烛点亮的持久附加光
+    giftFlash:0
+  };
+}
+const flies = [];
+for(let i=0;i<N_FIREFLY;i++){
+  flies.push(makeFly(Math.random()<0.16 ? "dim" : "human"));
+}
+const watchman = makeFly("watch");
+watchman.x = W*0.82; watchman.y = H*0.2; watchman.base = 0.34; watchman.size = 40; watchman.depth = 0.85; watchman.breath = 0.9;
+flies.push(watchman);
+
+let me = null;
+let stillNearest = null;   // 「停」时,只有它敢靠到指尖旁
+let percherToastShown = false, syncToastShown = false;   // 确认瞬间,每晚一次
+function bornMe(){
+  me = makeFly("me");
+  me.x = W*0.5; me.y = H*0.62; me.base = 0; me.size = 40;
+  flies.push(me);
+  if(S.worn && S.worn.date === todayStr()) me.wornText = S.worn.text;
+}
+if(S.joined) bornMe();
+
+/* 飞行中的纸萤火虫(视觉实体) */
+const papers = [];   // {x,y,vx,vy,seed,phase,mode:'in'|'out'|'held',data,age,catchable}
+
+/* 蜡烛光点飞行动画 */
+const motes = [];    // {x,y,tx,ty,t,dur,onDone}
+
+/* ---------- 昼夜 ---------- */
+/* skyT: 0=深夜 1=白昼。演示模式下由动画驱动 */
+let skyT = 0, dawnAnim = null;
+const NIGHT_TOP=[5,7,10], NIGHT_BOT=[7,14,13];
+const DAWN_TOP=[168,180,196], DAWN_BOT=[236,196,150];
+function mix(c1,c2,t){ return `rgb(${c1.map((v,i)=>Math.round(lerp(v,c2[i],t))).join(",")})`; }
+
+/* ---------- 指针与手势层 ----------
+   词汇表:触(tap) 抚(drag→流场) 停(stillness) 掬(hold) 扬(flick) 什么都不做 */
+const mouse = {x:-9999, y:-9999, movedAt:0, inside:false};
+const velBuf = [];                      // 指针速度环形缓冲 {t,x,y}
+function pushVel(x,y){
+  velBuf.push({t:performance.now(), x, y});
+  while(velBuf.length && performance.now()-velBuf[0].t > 120) velBuf.shift();
+}
+function releaseVelocity(){             // 最近 80ms 平均速度 px/s
+  const now = performance.now();
+  const pts = velBuf.filter(p=>now-p.t<=90);
+  if(pts.length<2) return {x:0,y:0,speed:0};
+  const a = pts[0], b = pts[pts.length-1];
+  const dt = (b.t-a.t)/1000 || 1e-3;
+  const vx = (b.x-a.x)/dt, vy = (b.y-a.y)/dt;
+  return {x:vx, y:vy, speed:Math.hypot(vx,vy)};
+}
+/* ---------- 声与触(#8 #9):Android 震动,iOS 用低频钝音替代 ---------- */
+let AC = null;
+function audioCtx(){
+  if(!AC){ try{ AC = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
+  if(AC && AC.state === "suspended") AC.resume().catch(()=>{});
+  return AC;
+}
+function tone(freq, dur, gain=0.04, type="sine", slide=0){
+  if(!AC || AC.state!=="running" || REDUCED) return;
+  try{
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, AC.currentTime);
+    if(slide) o.frequency.linearRampToValueAtTime(freq+slide, AC.currentTime+dur);
+    g.gain.setValueAtTime(gain, AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime+dur);
+    o.connect(g); g.connect(AC.destination);
+    o.start(); o.stop(AC.currentTime+dur+0.02);
+  }catch(e){}
+}
+function haptic(ms=8){
+  if(REDUCED) return;
+  let ok = false;
+  try{ ok = !!(navigator.vibrate && navigator.vibrate(ms)); }catch(e){}
+  if(!ok) tone(75, 0.03, 0.1);   // iOS 音触替代:60-90Hz 钝音,戴耳机近似体感
+}
+const vibrate = haptic;
+/* 程序化虫鸣底床:零素材,极低增益,只在夜里 */
+(function crickets(){
+  setTimeout(()=>{
+    if(AC && AC.state==="running" && !document.hidden && skyT < 0.3 && !REDUCED){
+      const n = 2 + Math.floor(Math.random()*3);
+      for(let i=0;i<n;i++) setTimeout(()=>tone(3700+Math.random()*700, 0.045, 0.006, "triangle"), i*95);
+    }
+    crickets();
+  }, 4000 + Math.random()*9000);
+})();
+
+/* 涟漪(触):不产生位移力,只拨动呼吸 */
+const ripples = [];  // {x,y,born}
+
+/* 流场(抚):32×24 网格,水的记性只有两三秒 */
+const FW=32, FH=24;
+const fieldX = new Float32Array(FW*FH), fieldY = new Float32Array(FW*FH);
+function splatField(x,y,vx,vy){
+  const gx = x/W*FW, gy = y/H*FH;
+  for(let j=-1;j<=1;j++) for(let i=-1;i<=1;i++){
+    const cx = Math.floor(gx)+i, cy = Math.floor(gy)+j;
+    if(cx<0||cy<0||cx>=FW||cy>=FH) continue;
+    const w = Math.exp(-((gx-cx-0.5)**2+(gy-cy-0.5)**2));
+    const k = cx + cy*FW;
+    fieldX[k] += vx*0.15*w; fieldY[k] += vy*0.15*w;
+  }
+}
+function sampleField(x,y){
+  const gx = clamp(x/W*FW-0.5, 0, FW-1.001), gy = clamp(y/H*FH-0.5, 0, FH-1.001);
+  const x0=Math.floor(gx), y0=Math.floor(gy), fx=gx-x0, fy=gy-y0;
+  const x1=Math.min(x0+1,FW-1), y1=Math.min(y0+1,FH-1);
+  const k00=x0+y0*FW, k10=x1+y0*FW, k01=x0+y1*FW, k11=x1+y1*FW;
+  return {
+    x: lerp(lerp(fieldX[k00],fieldX[k10],fx), lerp(fieldX[k01],fieldX[k11],fx), fy),
+    y: lerp(lerp(fieldY[k00],fieldY[k10],fx), lerp(fieldY[k01],fieldY[k11],fx), fy)
+  };
+}
+
+/* 手势状态机 */
+const gesture = {down:false, startX:0, startY:0, startT:0, moved:false, held:null};
+let lastPtr = null;
+
+canvas.addEventListener("pointerdown", e=>{
+  if(gesture.down){               // 单指策略:多指触摸不互相覆盖——但潮水时,第二根手指是另一个人
+    if(tide) tideDown(e);
+    return;
+  }
+  audioCtx();                     // 首个手势解锁音频
+  gesture.pid = e.pointerId;
+  gesture.down = true; gesture.moved = false; gesture.held = null; gesture.heldGlow = null;
+  gesture.startX = e.clientX; gesture.startY = e.clientY; gesture.startT = performance.now();
+  mouse.x = e.clientX; mouse.y = e.clientY; mouse.movedAt = performance.now(); mouse.inside = true;
+  velBuf.length = 0; pushVel(e.clientX, e.clientY);
+  lastPtr = {x:e.clientX, y:e.clientY, t:performance.now()};
+  try{ canvas.setPointerCapture(e.pointerId); }catch(err){}   /* 老内核可能不支持,失败不致命 */
+});
+canvas.addEventListener("pointermove", e=>{
+  if(tide && gesture2.down && e.pointerId === gesture2.pid){ tideMove(e); return; }
+  if(gesture.down && e.pointerId !== gesture.pid) return;
+  const now = performance.now();
+  mouse.x = e.clientX; mouse.y = e.clientY; mouse.inside = true;
+  pushVel(e.clientX, e.clientY);
+  /* 抚:指针速度写入流场 */
+  if(lastPtr){
+    const dt = (now-lastPtr.t)/1000;
+    if(dt > 0.004){
+      const vx = (e.clientX-lastPtr.x)/dt, vy = (e.clientY-lastPtr.y)/dt;
+      const sp = Math.hypot(vx,vy);
+      if(sp > 20 && sp < 4000) splatField(e.clientX, e.clientY, vx, vy);
+      if(tide && sp > 550) tideToss("A", e.clientX, e.clientY, vx, vy);   /* 接扬:风接住风 */
+      lastPtr = {x:e.clientX, y:e.clientY, t:now};
+    }
+  }else{
+    lastPtr = {x:e.clientX, y:e.clientY, t:now};
+  }
+  /* 手指不是鼠标:拇指的天然抖动不该取消长按 */
+  const moveThresh = (e.pointerType === "touch") ? 22 : 9;
+  if(Math.hypot(e.clientX-gesture.startX, e.clientY-gesture.startY) > moveThresh){
+    gesture.moved = true;
+    mouse.movedAt = now;
+  }
+  /* 掬:被捧起的纸萤火虫跟随指尖(弹簧在 updatePaper 里) */
+});
+canvas.addEventListener("pointerup", e=>{
+  if(tide && gesture2.down && e.pointerId === gesture2.pid){ tideUp(e); return; }
+  if(gesture.down && e.pointerId !== gesture.pid) return;
+  const now = performance.now();
+  const dur = now - gesture.startT;
+  /* 触屏的「幽灵存在」:抬手后你仍在那里 12 秒——必须在所有分支之前设置 */
+  if(e.pointerType === "touch"){
+    mouse.x = e.clientX; mouse.y = e.clientY; mouse.inside = true;
+    mouse.movedAt = now - 1400;                 /* 抬手约 1 秒后进入「停」 */
+    ghostUntil = now + 12000;
+  }
+  if(gesture.heldGlow === "glow"){
+    releaseGlow();               // 扬或松手:都交给风
+    gesture.heldGlow = null; gesture.down = false;
+    return;
+  }
+  if(gesture.heldGlow === "voice"){
+    gesture.heldGlow = null; gesture.down = false;
+    return;
+  }
+  if(gesture.heldGlow === "listen"){
+    clearInterval(listenTimer);              /* 松手即停:剩下的字留在夜里 */
+    gesture.heldGlow = null; gesture.down = false;
+    return;
+  }
+  if(gesture.heldGlow === "breath"){
+    endBreath();
+    gesture.heldGlow = null; gesture.down = false;
+    return;
+  }
+  if(gesture.held){
+    /* 扬 or 放 */
+    const v = releaseVelocity();
+    const p = gesture.held; gesture.held = null;
+    if(v.speed > 550){
+      /* 扬:交还给风 */
+      p.mode = "out"; p.catchable = false;
+      p.vx = clamp(v.x/60, -6, 6); p.vy = clamp(v.y/60, -6, 6);
+      p.fade = 1.4;
+      whisperToast("你把它交还给风。<br><span style='font-size:11px;color:var(--ink-faint)'>它会继续去找那个能接住它的人。</span>", 5000);
+      S.passedCount++; addLight(2); save();
+    }else{
+      /* 轻轻松手:它停在你手心,读一读 */
+      openCatch(p);
+    }
+  }else if(!gesture.moved && dur < 300){
+    doTap(e.clientX, e.clientY);
+  }
+  gesture.down = false;
+});
+let ghostUntil = 0;
+canvas.addEventListener("pointercancel", e=>{
+  if(tide && gesture2.down && e && e.pointerId === gesture2.pid){
+    gesture2.down = false; gesture2.pid = null; gesture2.glow = false;
+    return;
+  }
+  gesture.down = false;
+  if(gesture.held){ gesture.held.mode="in"; gesture.held.catchable=true; gesture.held=null; }
+  if(gesture.heldGlow === "breath") endBreath();
+  gesture.heldGlow = null;
+});
+/* 触屏抬手会触发 pointerleave/out,但「存在感」不该随手指离开——只对鼠标生效 */
+canvas.addEventListener("pointerleave", e=>{ if(e.pointerType !== "touch"){ mouse.x=-9999; mouse.y=-9999; mouse.inside=false; } });
+canvas.addEventListener("pointerout",   e=>{ if(e.pointerType !== "touch") mouse.inside=false; });
+
+/* 掬的判定:按住 300ms 未移动 → 捧起掌下的东西 */
+setInterval(()=>{
+  /* 潮水:B 按住 TA 的化身 300ms → 荧光浮出 TA 掌心(双向同权) */
+  if(tide && gesture2.down && !gesture2.moved && !gesture2.glow && peer && !peer.ebb
+     && performance.now() - gesture2.startT > 300
+     && dist(gesture2.startX, gesture2.startY, peer.x, peer.y) < 68
+     && tideGlowLeftB > 0){
+    gesture2.glow = true; tideGlowPalm(); haptic(8); tone(300, 0.14, 0.03, "sine", 120);
+  }
+  if(!gesture.down || gesture.moved || gesture.held || gesture.heldGlow) return;
+  if(performance.now() - gesture.startT < 300) return;
+  const R1 = TOUCH ? 68 : 52;   /* 胖手指补偿 */
+  /* 1. 纸萤火虫 */
+  for(const p of papers){
+    if(p.catchable && p.mode==="in" && dist(gesture.startX, gesture.startY, p.x, p.y) < R1){
+      gesture.held = p; p.mode = "cupped"; p.catchable = false;
+      haptic(8); tone(340, 0.12, 0.03, "sine", 90);
+      return;
+    }
+  }
+  /* 2. 声之光斑:按住,完整听一遍 */
+  for(const vs of voiceSpots){
+    if(dist(gesture.startX, gesture.startY, vs.x, vs.y) < (TOUCH ? 60 : 46)){
+      gesture.heldGlow = "voice"; haptic(8); playVoice(vs, false);
+      return;
+    }
+  }
+  /* 3. 掬起自己:今天的荧光浮出掌心(#7 呼吸层) */
+  if(me && !S.lanternOut && dist(gesture.startX, gesture.startY, me.x, me.y) < R1 && glowAvailToday() > 0){
+    gesture.heldGlow = "glow"; spawnGlowPalm(); haptic(8); tone(300, 0.14, 0.03, "sine", 120);
+    return;
+  }
+  /* 3.5 带着话的萤火虫:按住,听(松手即停) */
+  for(const wf of flies){
+    if(wf.wornText && wf !== me && dist(gesture.startX, gesture.startY, wf.x, wf.y) < R1){
+      gesture.heldGlow = "listen"; haptic(8); openListen(wf);
+      return;
+    }
+  }
+  /* 4. 空白处:潮汐呼吸——世界随你的呼吸涨落,不解释,不说教 */
+  gesture.heldGlow = "breath";
+  startBreath(gesture.startX, gesture.startY);
+}, 60);
+
+/* ---------- 更新 ---------- */
+function updateFly(f, t, dt){
+  /* 呼吸角:每只自己积累 */
+  f.theta += f.breath*dt;
+  if(f.phaseNudge) f.phaseNudge *= Math.exp(-3*dt);
+
+  /* 涟漪波前:拨动呼吸,不拨动位置 */
+  for(const rp of ripples){
+    const front = (t - rp.born) * 140;
+    const d = Math.hypot(f.x-rp.x, f.y-rp.y);
+    if(Math.abs(d - front) < 30) f.phaseNudge += (1 - Math.abs(d-front)/30) * 4 * dt;
+  }
+
+  /* 你的光跟随指尖:一步之遥的陪伴(圆桌微调:分心必归/落定绕半圈/距离随呼吸) */
+  if(f.kind==="me" && !S.lanternOut && !REDUCED){
+    if(f.sitWith){
+      /* 陪 TA 坐一会儿:落在那只萤火虫旁,不说话 */
+      if(performance.now() > f.sitWith.until || !flies.includes(f.sitWith.fly)){ f.sitWith = null; }
+      else{
+        const sf = f.sitWith.fly;
+        const sdx = (sf.x+26) - f.x, sdy = sf.y - f.y, sd = Math.hypot(sdx,sdy)||1;
+        if(sd > 20){ f.vx += (sdx/sd)*1.8*dt*3; f.vy += (sdy/sd)*1.8*dt*3; }
+      }
+    }else if(f.distract){
+      /* 分心:去看一眼远处很暗的一只——但必须回来 */
+      const D = f.distract;
+      if(performance.now() > D.until){ f.distract = null; f.standBonus = 26; }   /* 归时贴近半步,像道歉 */
+      else if(D.target){
+        const ddx = D.target.x - f.x, ddy = D.target.y - f.y, dd = Math.hypot(ddx,ddy)||1;
+        if(dd > 40){ f.vx += (ddx/dd)*1.6*dt*3; f.vy += (ddy/dd)*1.6*dt*3; }
+      }
+    }else if(mouse.inside){
+      if(Math.random() < dt/160){          /* 低频分心 */
+        const dims = flies.filter(x=>x.kind==="dim");
+        const dtar = dims[Math.floor(Math.random()*dims.length)];
+        if(dtar) f.distract = {target: dtar, until: performance.now()+4200};
+      }
+      const standoff = 58 + 6*Math.sin(f.theta) - (f.standBonus||0);   /* 一步之遥,随呼吸涨落 */
+      const dxm = mouse.x - f.x, dym = (mouse.y + 30) - f.y;
+      const dm = Math.hypot(dxm, dym) || 1;
+      if(dm > standoff){
+        const sp = Math.min(2.6, dm*0.02);
+        f.vx += (dxm/dm)*sp*dt*3.2;
+        f.vy += (dym/dm)*sp*dt*3.2;
+        if(dm > 220) f.arriving = true;
+        else if(f.arriving && dm < 95){
+          f.vx += (-dym/dm)*1.3; f.vy += (dxm/dm)*1.3;   /* 落定绕半圈:落座的仪式 */
+          f.arriving = false;
+        }
+      }
+      if(f.standBonus) f.standBonus = Math.max(0, f.standBonus - dt*4);
+    }
+  }
+
+  /* TA 的化身(P0.75 同一片潮水):不传光标,传身体——同一套一步之遥/分心必归/落定绕半圈 */
+  if(f.kind==="peer" && !REDUCED){
+    if(f.ebb){
+      /* 退潮:随水线慢慢退远。夜空继续活着,没有任何一句话。 */
+      f.vx += (f.exitDir*0.5 - f.vx)*dt*1.4;
+      f.vy += (0.34 - f.vy)*dt*1.4;
+      f.fade = ((f.fade!==undefined)?f.fade:1) - dt/7;
+    }else if(f.distract){
+      const D = f.distract;
+      if(performance.now() > D.until){ f.distract = null; f.standBonus = 26; }
+      else if(D.target){
+        const ddx = D.target.x - f.x, ddy = D.target.y - f.y, dd = Math.hypot(ddx,ddy)||1;
+        if(dd > 40){ f.vx += (ddx/dd)*1.6*dt*3; f.vy += (ddy/dd)*1.6*dt*3; }
+      }
+    }else if(mouse2.inside){
+      if(Math.random() < dt/160){          /* TA 也会分心——犹豫是装不出来的 */
+        const dims = flies.filter(x=>x.kind==="dim");
+        const dtar = dims[Math.floor(Math.random()*dims.length)];
+        if(dtar) f.distract = {target: dtar, until: performance.now()+4200};
+      }
+      const standoff = 58 + 6*Math.sin(f.theta) - (f.standBonus||0);
+      const dxm = mouse2.x - f.x, dym = (mouse2.y + 30) - f.y;
+      const dm = Math.hypot(dxm, dym) || 1;
+      if(dm > standoff){
+        const sp = Math.min(2.6, dm*0.02);
+        f.vx += (dxm/dm)*sp*dt*3.2;
+        f.vy += (dym/dm)*sp*dt*3.2;
+        if(dm > 220) f.arriving = true;
+        else if(f.arriving && dm < 95){
+          f.vx += (-dym/dm)*1.3; f.vy += (dxm/dm)*1.3;
+          f.arriving = false;
+        }
+      }
+      if(f.standBonus) f.standBonus = Math.max(0, f.standBonus - dt*4);
+    }
+  }
+
+  /* 「停」的状态,提前算好——停驻者连游荡都会安静下来
+     潮水时有两枚指尖:每只萤火虫只回应离自己更近的那枚(4 秒黑洞规则各自适用) */
+  let PTR = mouse, PSN = stillNearest, pHeld = gesture.held || gesture.heldGlow;
+  if(tide && mouse2.inside){
+    const dA2 = mouse.inside ? (mouse.x-f.x)*(mouse.x-f.x)+(mouse.y-f.y)*(mouse.y-f.y) : Infinity;
+    const dB2 = (mouse2.x-f.x)*(mouse2.x-f.x)+(mouse2.y-f.y)*(mouse2.y-f.y);
+    if(dB2 < dA2){ PTR = mouse2; PSN = stillNearest2; pHeld = gesture2.glow; }
+  }
+  const stillFor = performance.now() - PTR.movedAt;
+  const mouseAlive = stillFor < 2600;
+  const still = PTR.inside && stillFor >= 2600 && !pHeld;
+  const isPercher = still && f===PSN && f.kind!=="me" && f.kind!=="peer";
+
+  /* 来访:偶尔,一只萤火虫自己来看你(世界的自主性) */
+  if(f.visit && me && !S.lanternOut){
+    const nowv = performance.now();
+    const tx = me.x+34, ty = me.y-8;
+    const dv = Math.hypot(tx-f.x, ty-f.y)||1;
+    if(f.visit.phase==="come"){
+      f.vx += ((tx-f.x)/dv)*1.6*dt; f.vy += ((ty-f.y)/dv)*1.6*dt;
+      if(dv < 18){ f.visit.phase="stay"; f.visit.until = nowv + rand(5e3,9e3); }
+      else if(nowv > f.visit.until) f.visit = null;
+    }else if(f.visit.phase==="stay"){
+      f.vx *= 0.9; f.vy *= 0.9;
+      if(nowv > f.visit.until){ f.visit = {phase:"leave", until: nowv+4e3}; f.vx = rand(-0.4,0.4); f.vy = -0.5; }
+    }else if(nowv > f.visit.until){ f.visit = null; }
+  }else if(f.visit && (!me || S.lanternOut)){ f.visit = null; }
+
+  if(REDUCED){ f.vx=f.vy=0; }
+  else{
+    const nx = noise1(f.seed,       t*0.04);
+    const ny = noise1(f.seed+91.7,  t*0.04);
+    const dp = (f.depth !== undefined) ? f.depth : 1;
+    const calm = (isPercher || f.visit) ? 0.15 : 1;   // 它在注意你,游荡安静下来
+    f.vx += (nx-0.5)*1.5*dp*calm*dt;
+    f.vy += ((ny-0.5)*1.5 - (f.kind==="watch"?0.08:0.22))*dp*calm*dt;
+    /* 抚:顺着手划过的水流微微偏航 */
+    const fv = sampleField(f.x, f.y);
+    f.vx += fv.x*0.4*dt; f.vy += fv.y*0.4*dt;
+    /* 蝠鲼让路:大生物的存在感,在世界给它让的路上 */
+    if(manta){
+      const mdx = f.x-manta.x, mdy = f.y-manta.y;
+      const md = Math.hypot(mdx,mdy)||1, mr = manta.span*0.45;
+      if(md < mr){
+        const push = 1 - md/mr;
+        f.vx += (mdx/md)*push*2.2*dt; f.vy += (mdy/md)*push*2.2*dt;
+        f.phaseNudge += push*1.5*dt;
+      }
+    }
+    f.vx *= 0.985; f.vy *= 0.985;
+    f.x += f.vx; f.y += f.vy;
+    /* 环绕(退潮中的化身除外:TA 是真的在远去,不该从另一边回来) */
+    if(f.kind!=="peer"){
+      if(f.x<-60) f.x=W+60; if(f.x>W+60) f.x=-60;
+      if(f.y<-60) f.y=H+60; if(f.y>H+60) f.y=-60;
+    }
+  }
+
+  /* 指尖呼应:害羞的靠近;而「停」是一种输入——静下来,它们才敢真正靠近 */
+  const dx = PTR.x-f.x, dy = PTR.y-f.y;
+  const d2 = dx*dx+dy*dy, R = 170;
+  let nearPtr = false;
+  if((mouseAlive || still) && d2 < R*R && f.kind!=="me" && f.kind!=="peer"){
+    nearPtr = true;
+    const d = Math.sqrt(d2)||1;
+    const prox = 1 - d/R;
+    f.attention += (prox - f.attention)*(still ? 0.02 : 0.06);
+    if(!REDUCED){
+      /* 停:只有最近的一只敢慢慢停到指尖旁(52→10px),其余保持礼貌距离 */
+      const shy = isPercher ? lerp(52, 10, Math.min(1,(stillFor-2600)/5000)) : 52;
+      const pull = d > shy ? prox*(isPercher ? 1.6 : (still ? 0.3 : 1.2))*(f.shy||1) : -0.9;
+      f.vx += (dx/d)*pull*dt; f.vy += (dy/d)*pull*dt;
+      /* 确认的瞬间:它真的停下来了(每晚只轻声说一次) */
+      if(isPercher && d < 18 && !percherToastShown){
+        percherToastShown = true;
+        whisperToast("它停在你身边了。", 4600);
+      }
+    }
+  }else{
+    f.attention += (0 - f.attention)*0.04;
+  }
+
+  /* 同频呼吸:在你身边待满 3 秒,它的呼吸开始与你耦合(Kuramoto 弱耦合) */
+  if(f.kind!=="me"){
+    f.near = nearPtr ? f.near + dt : Math.max(0, f.near - dt*0.7);
+    /* 停在带话的萤火虫旁:浮现那一行小字(每只一次) */
+    if(f.wornText && f.near > 3 && !f.wornHinted){
+      f.wornHinted = true;
+      whisperToast("TA 今晚带着一句话。<br><span style='font-size:11px;color:var(--ink-faint)'>按住 TA,听。</span>", 5000);
+    }
+    if(f.near > 3){
+      const refTheta  = me ? me.theta  : t*1.7;
+      const refBreath = me ? me.breath : 1.7;
+      const K = Math.min(1, (f.near-3)/6) * 0.9;
+      f.breath += (refBreath - f.breath)*K*dt*0.5;
+      f.theta  += K * Math.sin(refTheta - f.theta) * dt;
+      /* 确认的瞬间:同频完成(每晚只说一次) */
+      if(!syncToastShown && f.near > 6 && Math.abs(Math.sin(refTheta - f.theta)) < 0.15){
+        syncToastShown = true;
+        whisperToast("你们在一起呼吸。", 5200);
+      }
+    }
+  }
+  /* 自发的同频:世界里存在与你无关的亲密 */
+  if(f.pair){
+    if(performance.now() > f.pairUntil){ if(f.pair.pair===f) f.pair.pair = null; f.pair = null; }
+    else f.theta += 0.6*Math.sin(f.pair.theta - f.theta)*dt;
+  }
+  if(f.giftFlash>0) f.giftFlash = Math.max(0, f.giftFlash - dt*0.25);
+}
+
+function drawFly(f, t){
+  let tex = TEX.human, base = f.base;
+  if(f.kind==="dim")   tex = TEX.dim;
+  if(f.kind==="watch") tex = TEX.watch;
+  if(f.kind==="me"){
+    tex = TEX.me;
+    /* 我的光 = 内部亮度的模糊映射(永不显示数字) + 献蜡烛后的暗一瞬 */
+    base = lerp(0.18, 1.0, (S.brightness-5)/95);
+    if(meDimUntil > Date.now()) base *= 0.45;
+  }
+  if(f.kind==="peer"){ tex = TEX.me; base = 0.62; }   /* TA:同样的暖光,只是没有「这就是你」的环 */
+  const shimmer = 0.5 + 0.5*Math.sin(f.theta + (f.phaseNudge||0));
+  let a = base * (0.55 + 0.45*shimmer);
+  /* 含着的光:带着话的萤火虫,微微忽明忽暗,像含着一口没说的话 */
+  if(f.wornText) a *= 0.84 + 0.16*Math.sin(t*0.9 + (f.seed||0)*3)*Math.sin(t*0.31);
+  a *= (1 + f.attention*0.7 + shimmer*f.attention*0.25);
+  a *= (1 - skyT*0.96);
+  if(f.fade !== undefined) a *= clamp(f.fade, 0, 1);   /* 退潮:化身随水线淡远 */
+  a += f.gift*0.25 + f.giftFlash;
+  if(a<=0.01) return;
+  a *= breathFac;                          /* 潮汐呼吸:整个世界随你涨落 */
+  const s = f.size * (1 + f.attention*0.18 + f.gift*0.12);
+  const ox = tiltX*12*((f.depth !== undefined) ? f.depth : 1);
+  const oy = tiltY*8*((f.depth !== undefined) ? f.depth : 1);
+  ctx.globalAlpha = clamp(a,0,1);
+  ctx.drawImage(tex, f.x-s/2+ox, f.y-s/2+oy, s, s);
+  /* 「这就是你」:一圈很淡的、随呼吸的光环,让你永远找得到自己 */
+  if(f.kind==="me"){
+    ctx.globalAlpha = clamp(0.2*(1-skyT)*breathFac, 0, 1);
+    ctx.strokeStyle = "rgba(255,236,190,0.85)";
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(f.x+ox, f.y+oy, s*0.62, 0, 7); ctx.stroke();
+  }
+}
+
+function updatePaper(p, t, dt){
+  const nx = noise1(p.seed, t*0.13), ny = noise1(p.seed+55.5, t*0.13);
+  if(p.mode==="cupped"){
+    /* 掬:临界阻尼弹簧牵向指尖——不是吸附,是它愿意落到你手心 */
+    const k=40, c=12.6;
+    const tx = mouse.x, ty = mouse.y - 30;
+    p.cvx = (p.cvx||0) + ((tx-p.x)*k - (p.cvx||0)*c)*dt;
+    p.cvy = (p.cvy||0) + ((ty-p.y)*k - (p.cvy||0)*c)*dt;
+    p.x += p.cvx*dt; p.y += p.cvy*dt + Math.sin(t*2.2 + p.seed)*0.12;
+  }else if(p.mode==="in"){
+    /* 从边缘缓缓飞向屏幕中带 */
+    p.x += p.vx*dt*60 + (nx-0.5)*1.6;
+    p.y += p.vy*dt*60 + (ny-0.5)*1.6;
+    p.age += dt;
+    /* 缓慢减速停留在中央区域 */
+    p.vx *= 0.995; p.vy *= 0.995;
+    if(p.age>36 && !p.leftNote){ /* 无人理会:自己飞走(什么都不做也是合法的) */
+      p.mode="out"; p.vx = p.x<W/2?-0.5:0.5; p.vy=-0.35;
+    }
+  }else if(p.mode==="out"){
+    p.x += p.vx*dt*60 + (nx-0.5)*1.4;
+    p.y += p.vy*dt*60 + (ny-0.5)*1.4;
+    p.vy -= dt*0.06;
+    p.fade = ((p.fade !== undefined) ? p.fade : 1) - dt*0.12;
+  }
+}
+function drawPaper(p, t){
+  const flut = 0.65 + 0.35*Math.sin(t*3.1 + p.seed);
+  let a = ((p.fade !== undefined) ? p.fade : 1) * flut * (1-skyT*0.96);
+  if(a<=0.01) return;
+  const s = 30 + 5*Math.sin(t*2.2+p.seed);
+  ctx.globalAlpha = clamp(a,0,1);
+  ctx.drawImage(TEX.paper, p.x-s/2, p.y-s/2, s, s);
+  /* 一对小纸翼 */
+  ctx.globalAlpha = clamp(a*0.85,0,1);
+  ctx.strokeStyle = "rgba(255,228,180,.7)";
+  ctx.lineWidth = 1;
+  const w = 7*flut;
+  ctx.beginPath();
+  ctx.moveTo(p.x-w, p.y-3); ctx.lineTo(p.x, p.y+1); ctx.lineTo(p.x+w, p.y-3);
+  ctx.stroke();
+}
+
+/* ---------- 渲染主循环 ---------- */
+let last = performance.now();
+/* 渲染循环的盔甲:任何一帧的任何绘制错误,都不再杀死整个宇宙 */
+function frame(now){
+  try{
+    frameBody(now);
+  }catch(err){
+    if(!frame._errShown){
+      frame._errShown = true;
+      try{ whisperToast("⚠ 某一帧出了错(世界已自动恢复):" + err.message, 8000); }catch(_){}
+    }
+  }
+  requestAnimationFrame(frame);
+}
+function frameBody(now){
+  const rawMs = now - last;
+  const dt = Math.min(0.05, rawMs/1000); last = now;
+  const t = now/1000;
+
+  if(dawnAnim) dawnAnim(dt);
+
+  /* 流场衰减:水的记性只有两三秒 */
+  const fk = Math.exp(-2.5*dt);
+  for(let i=0;i<fieldX.length;i++){ fieldX[i]*=fk; fieldY[i]*=fk; }
+
+  /* 「停」:找最近的一只,只有它敢停到指尖旁(潮水时,两枚指尖各有各的) */
+  stillNearest = null;
+  if(mouse.inside){
+    let bd = 170*170;
+    for(const f of flies){
+      if(f.kind==="me" || f.kind==="peer") continue;
+      const dd = (f.x-mouse.x)**2 + (f.y-mouse.y)**2;
+      if(dd<bd){ bd=dd; stillNearest=f; }
+    }
+  }
+  stillNearest2 = null;
+  if(tide && mouse2.inside){
+    let bd2 = 170*170;
+    for(const f of flies){
+      if(f.kind==="me" || f.kind==="peer") continue;
+      const dd = (f.x-mouse2.x)**2 + (f.y-mouse2.y)**2;
+      if(dd<bd2){ bd2=dd; stillNearest2=f; }
+    }
+  }
+
+  /* 触屏幽灵存在的过期 */
+  if(ghostUntil && performance.now() > ghostUntil){ mouse.inside = false; ghostUntil = 0; }
+
+  /* 世界的自主性 + 潮汐呼吸系数 */
+  worldTick(performance.now(), t, dt);
+  updateTide(performance.now(), t, dt);   /* P0.75 同一片潮水 */
+  breathFac = breath ? tidalFactor((performance.now() - breath.t0)/1000) : 1;
+
+  /* 背景(每帧完整重绘,避免半透明覆盖的舍入鬼影) */
+  const grd = ctx.createLinearGradient(0,0,0,H);
+  grd.addColorStop(0, mix(NIGHT_TOP, DAWN_TOP, skyT));
+  grd.addColorStop(1, mix(NIGHT_BOT, DAWN_BOT, skyT));
+  ctx.fillStyle = grd;
+  ctx.fillRect(0,0,W,H);
+
+  /* 地平线晨光(黎明时) */
+  if(skyT>0.02){
+    const gl = ctx.createRadialGradient(W/2, H*1.15, 10, W/2, H*1.15, H*0.9);
+    gl.addColorStop(0, `rgba(255,190,120,${0.5*skyT})`);
+    gl.addColorStop(1, "rgba(255,190,120,0)");
+    ctx.fillStyle = gl; ctx.fillRect(0,0,W,H);
+  }
+
+  /* 星星(纯装饰,一眼可辨不是萤火虫;倾斜手机有视差) */
+  for(const st of stars){
+    const tw = 0.75 + 0.25*Math.sin(t*st.tw + st.ph);
+    ctx.globalAlpha = st.a * tw * (1-skyT);
+    ctx.fillStyle = "#cfd8e3";
+    ctx.fillRect(st.x*W + tiltX*22*st.r, st.y*H + tiltY*14*st.r, st.r, st.r);
+  }
+  ctx.globalAlpha = 1;
+
+  /* 潮水(P0.75):漫上来的浅滩,无主的第三空间 */
+  drawTideWater(t);
+
+  /* 流星:不可预测,不可触发 */
+  if(meteor){
+    const mt = meteor.t;
+    const hx = meteor.x + Math.cos(meteor.ang)*mt*340;
+    const hy = meteor.y + Math.sin(meteor.ang)*mt*340;
+    const mlen = 150*Math.sin(Math.PI*mt);
+    ctx.strokeStyle = "rgba(222,236,246," + (0.45*Math.sin(Math.PI*mt)).toFixed(3) + ")";
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(hx, hy);
+    ctx.lineTo(hx - Math.cos(meteor.ang)*mlen, hy - Math.sin(meteor.ang)*mlen);
+    ctx.stroke();
+    for(const f of flies){
+      if(Math.abs(f.x-hx) < 70 && Math.abs(f.y-hy) < 70) f.phaseNudge += 2.4*dt;
+    }
+  }
+
+  /* 蝠鲼:世界比你大(自然出现约每10分钟掷一次签;光粒蝠鲼在场时线条版不出) */
+  if(!manta && pmState==="dormant" && !REDUCED && skyT < 0.3 && Math.random() < dt/600) summonManta();
+  updateManta(dt, t); drawManta(t);
+
+  /* 光粒蝠鲼·潮生版 */
+  updatePM(t, dt);
+
+  /* 涟漪:一圈很淡的波,以真实的速度扩散 */
+  if(lowFX) ripples.length = 0;
+  for(let i=ripples.length-1;i>=0;i--){
+    const rp = ripples[i];
+    /* rAF 时间戳可能比点击时刻早几毫秒 → 半径必须钳制为正,负半径会杀死整个渲染循环 */
+    const front = Math.max(0.5, (t - rp.born) * 140);
+    const life = 1 - front/(Math.max(W,H)*0.8);
+    if(life<=0){ ripples.splice(i,1); continue; }
+    ctx.globalAlpha = (TOUCH ? 0.14 : 0.11)*life*(1-skyT);
+    ctx.strokeStyle = "#bcd3d8";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(rp.x, rp.y, front, 0, 7); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  ctx.globalCompositeOperation = "lighter";
+  /* 痕迹:昨晚你停留过的地方,今晚有一粒极暗的光 */
+  recordDwell(performance.now());
+  for(const dw of pastDwells){
+    ctx.globalAlpha = 0.07*(1-skyT);
+    ctx.drawImage(TEX.dim, dw.x*W-7, dw.y*H-7, 14, 14);
+  }
+  /* 体温的确认:按住时,指尖有一圈极淡的暖 */
+  if(gesture.down && mouse.inside){
+    ctx.globalAlpha = 0.05;
+    ctx.drawImage(TEX.me, mouse.x-34, mouse.y-34, 68, 68);
+  }
+  /* 潮汐呼吸的光晕:随呼吸涨落 */
+  if(breath){
+    const br = 40 + 46*(breathFac-0.7)/0.48;
+    ctx.globalAlpha = 0.17;
+    ctx.drawImage(TEX.me, breath.x-br, breath.y-br, br*2, br*2);
+  }
+  /* 托出去的灯:稳定,不呼吸,由夜空保管 */
+  if(lantern){
+    const la = 0.68 + 0.08*Math.sin(t*0.9 + lantern.seed);
+    ctx.globalAlpha = clamp(la*(1-skyT*0.9), 0, 1);
+    const lx2 = lantern.x + Math.sin(t*0.4 + lantern.seed)*4;
+    ctx.drawImage(TEX.me, lx2-14, lantern.y-14, 28, 28);
+  }
+  /* 搁浅的小蝠鲼(共掬):伏在浅滩上,一个人的光推不动它 */
+  drawStrand(t);
+  for(const f of flies){
+    if(f===me && S.lanternOut) continue;   /* 托灯时,你是纯观察者 */
+    updateFly(f,t,dt); drawFly(f,t);
+  }
+  for(let i=papers.length-1;i>=0;i--){
+    const p = papers[i];
+    updatePaper(p,t,dt); drawPaper(p,t);
+    if((p.fade!==undefined && p.fade<=0) || p.x<-80 || p.x>W+80 || p.y<-80){ papers.splice(i,1); }
+  }
+  /* 光粒蝠鲼(在萤火虫之上一层游过) */
+  drawPM(t);
+  /* 「和」的光晕:两圈涟漪相遇处开出的那圈光,谁的都不是 */
+  drawBlooms(t);
+  /* 荧光种子(#7) */
+  for(let i=glowSeeds.length-1;i>=0;i--){
+    const s = glowSeeds[i];
+    updateGlowSeed(s, t, dt);
+    if(s.dead){ glowSeeds.splice(i,1); continue; }
+    const ga = 0.75 + 0.25*Math.sin(t*3 + s.seed);
+    const gs = s.caughtBy ? 11 : 8;              /* 接扬:被另一个人接住的风,亮半分 */
+    ctx.globalAlpha = clamp(ga*(1-skyT*0.9)*(s.caughtBy?1.25:1), 0, 1);
+    ctx.drawImage(TEX.me, s.x-gs, s.y-gs, gs*2, gs*2);
+  }
+  /* 声之光斑(#9):靠近听见一角 */
+  for(const vs of voiceSpots){
+    const va = 0.45 + 0.3*Math.sin(t*1.1 + vs.seed);
+    ctx.globalAlpha = clamp(va*(1-skyT*0.9), 0, 1);
+    ctx.drawImage(TEX.watch, vs.x-13, vs.y-13, 26, 26);
+    const vd = dist(mouse.x, mouse.y, vs.x, vs.y);
+    if(mouse.inside && vd < 220 && t-(vs.lastTease||0) > 5){ vs.lastTease = t; playVoice(vs, true, vd); }
+  }
+  /* 蜡烛光点 */
+  for(let i=motes.length-1;i>=0;i--){
+    const m = motes[i];
+    m.t += dt/m.dur;
+    const e = m.t<1 ? (1-Math.pow(1-m.t,3)) : 1;
+    const x = lerp(m.x,m.tx,e), y = lerp(m.y,m.ty,e) - Math.sin(e*Math.PI)*60;
+    ctx.globalAlpha = 0.9;
+    ctx.drawImage(TEX.me, x-14, y-14, 28, 28);
+    if(m.t>=1){ motes.splice(i,1); m.onDone && m.onDone(); }
+  }
+  ctx.globalCompositeOperation = "source-over";
+  ctx.globalAlpha = 1;
+
+  /* 性能护栏(#11):帧时滚动平均 >26ms 持续 5 秒 → 降档 */
+  if(rawMs < 500){ frameAvg = frameAvg*0.94 + rawMs*0.06; }
+  if(frameAvg > 26) slowAccum += dt; else slowAccum = Math.max(0, slowAccum - dt);
+  if(slowAccum > 5) degradeFX();
+}
+requestAnimationFrame(frame);
+
+/* ---------- 轻语(toast) ---------- */
+const toastsEl = $("toasts");
+let toastQueue = [], toastBusy = false;
+function whisperToast(html, ms=5200){
+  toastQueue.push({html,ms});
+  if(!toastBusy) nextToast();
+}
+function nextToast(){
+  const item = toastQueue.shift();
+  if(!item){ toastBusy=false; return; }
+  toastBusy = true;
+  const el = document.createElement("div");
+  el.className = "toast"; el.innerHTML = item.html;
+  toastsEl.appendChild(el);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add("show")));
+  setTimeout(()=>{ el.classList.remove("show"); setTimeout(()=>{ el.remove(); nextToast(); }, 2100); }, item.ms);
+}
+
+/* ---------- 开场 ---------- */
+const whisper = $("whisper"), invite = $("invite"), foldBtn = $("foldBtn");
+function showWhisper(html, hold=5200){
+  return new Promise(res=>{
+    whisper.innerHTML = html;
+    whisper.classList.add("show");
+    setTimeout(()=>{ whisper.classList.remove("show"); setTimeout(res, 2400); }, hold);
+  });
+}
+async function intro(){
+  await new Promise(r=>setTimeout(r, 2800));
+  if(!S.seenIntro){
+    await showWhisper("它们都是真的人。<small style='margin-top:10px'>此刻,和你一样醒着。</small>", 6000);
+    S.seenIntro = true; save();
+    if(!S.joined){
+      await new Promise(r=>setTimeout(r, 1600));
+      invite.classList.add("show");
+    }else if(!S.lanternOut){
+      foldBtn.classList.add("show");
+    }
+  }else{
+    /* 二次到访:世界记得你 */
+    if(S.joined){
+      await showWhisper("夜空记得你的光。", 4200);
+      if(S.pendingGifts>0){
+        S.pendingGifts=0; addLight(8);
+        me && (me.giftFlash = 1.2);
+        whisperToast("你不在的时候,有人为你留了一点光。<br><span style='font-size:11px;color:var(--ink-faint)'>没有署名。像有人在你出门时,替你留了一盏灯。</span>", 7000);
+      }
+      checkEchoes();
+      if(!S.lanternOut) foldBtn.classList.add("show");
+    }else{
+      invite.classList.add("show");
+    }
+  }
+}
+intro();
+
+invite.addEventListener("click", ()=>{
+  invite.classList.remove("show");
+  S.joined = true; save();
+  bornMe();
+  me.giftFlash = 1.4;
+  setTimeout(()=>whisperToast("这就是你。<br><span style='font-size:11px;color:var(--ink-faint)'>没有名字,没有头像。你只是一点光。</span>", 6000), 900);
+  setTimeout(()=>{ foldBtn.classList.add("show"); scheduleIncoming(28e3); }, 5200);
+  setTimeout(()=>{ ensureAgeGate(); maybeFirstCatch(); }, 9000);   /* P0.5:先收到,再谈给予 */
+});
+
+/* ---------- 写 · 放飞 ---------- */
+const MOODS = ["安静","疲惫","孤单","感激","迷茫","有点希望"];
+const moodRow = $("moodRow");
+let selMood = null;
+MOODS.forEach(m=>{
+  const el = document.createElement("div");
+  el.className="mood"; el.textContent=m;
+  el.onclick = ()=>{
+    selMood = (selMood===m) ? null : m;
+    [...moodRow.children].forEach(c=>c.classList.toggle("sel", c.textContent===selMood));
+  };
+  moodRow.appendChild(el);
+});
+const writePanel = $("writePanel"), paperText = $("paperText"), charCount = $("charCount");
+paperText.addEventListener("input", ()=>{ charCount.textContent = 140 - paperText.value.length; });
+foldBtn.addEventListener("click", ()=>{ writePanel.classList.add("show"); paperText.focus(); });
+$("writeCancel").addEventListener("click", ()=>{
+  writePanel.classList.remove("show");
+  if(typeof resetWriteMode === "function" && wearMode) resetWriteMode();
+});
+
+$("writeGo").addEventListener("click", ()=>{
+  const text = paperText.value.trim();
+  if(!text) { paperText.focus(); return; }
+  if(wearMode){
+    /* 带上:一晚一句,天亮即散,不留档 */
+    writePanel.classList.remove("show");
+    S.worn = {text, date: todayStr()}; save();
+    if(me) me.wornText = text;
+    resetWriteMode();
+    paperText.value = ""; charCount.textContent = 140;
+    whisperToast("今晚,你带着一句话。<br><span style='font-size:11px;color:var(--ink-faint)'>天亮它就散了。没有人知道是谁带的。</span>", 6200);
+    return;
+  }
+  writePanel.classList.remove("show");
+
+  /* 视觉:一只纸萤火虫从我身上升起,飞向夜空深处 */
+  const p = {
+    x: me?me.x:W/2, y: me?me.y:H*0.6,
+    vx: rand(-0.3,0.3), vy: -0.9,
+    seed: rand(0,999), phase: rand(0,7),
+    mode:"out", fade:1.6, age:0, data:null
+  };
+  papers.push(p);
+
+  /* 记录 + 预排未来的回声(P0 模拟:1 分钟~数小时后) */
+  const rel = {
+    id: Date.now()+"", text, mood: selMood, at: Date.now(),
+    events: planJourney()
+  };
+  S.releases.push(rel);
+  /* P0.5:危机分流优先;其余入真人池(失败回退本地模拟) */
+  if(crisisScreen(text)){
+    rel.events = [{at: Date.now()+8000, type:"watchman", done:false}];
+    setTimeout(()=>whisperToast(
+      "你的纸萤火虫被守夜人接住了,没有飞向陌生人。<span class='ai'>— 守夜人 · AI</span><br>" +
+      "<span style='font-size:11px;color:var(--ink-faint)'>如果此刻真的很难:全国心理援助热线 12356,是真人接的,24 小时都在。</span>", 11000), 2600);
+  }else if(poolReady()){
+    rel.events = [];                          /* 真池:回声来自真人,不再模拟 */
+    poolRPC("release_paper", {p_client: S.cid, p_content: text, p_mood: selMood || null}).then(pid=>{
+      if(pid){ rel.poolId = pid; }
+      else { rel.events = planJourney(); }    /* 入池失败:回退本地旅程 */
+      save();
+    });
+  }
+  addLight(5);
+  me && (me.giftFlash = 0.9);
+  paperText.value=""; charCount.textContent=140;
+  selMood=null; [...moodRow.children].forEach(c=>c.classList.remove("sel"));
+
+  whisperToast("它飞走了。<br><span style='font-size:11px;color:var(--ink-faint)'>你的光,亮了一点。</span>", 5000);
+  save();
+});
+
+/* 旅程模拟:P0 用「分钟」代替真实世界的「小时」,方便感受 */
+function planJourney(){
+  const now = Date.now();
+  const evs = [];
+  const r = Math.random();
+  if(r < 0.45){
+    evs.push({at: now + rand(1,3)*60e3,  type:"watched", done:false});
+    evs.push({at: now + rand(5,12)*60e3, type:"caught",  done:false});
+  }else if(r < 0.8){
+    evs.push({at: now + rand(2,6)*60e3,  type:"watched", done:false});
+    evs.push({at: now + rand(8,20)*60e3, type:"flown",   done:false});
+  }else{
+    evs.push({at: now + rand(6,15)*60e3, type:"watchman", done:false});
+  }
+  return evs;
+}
+const ECHO_TEXT = {
+  watched: r => `你放飞的那句话——<br><span style='font-size:12px;color:var(--ink-faint)'>「${trunc(r.text)}」</span><br>有人把它捧起来,看了很久,然后让它继续飞了。`,
+  caught:  r => `你放飞的那句话——<br><span style='font-size:12px;color:var(--ink-faint)'>「${trunc(r.text)}」</span><br>昨夜被一个人收下了。TA 让它带回一个字:「谢谢。」`,
+  flown:   r => `你的纸萤火虫还在飞。<br><span style='font-size:11px;color:var(--ink-faint)'>已经飞过了 ${1+Math.floor(Math.random()*3)} 个陌生人的夜晚。</span>`,
+  watchman:r => `你的纸萤火虫飞了很久。守夜人接住了它,陪它飞了一段,又把它放回了夜空。<br><span class='ai'>— 守夜人 · AI</span>`
+};
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function trunc(s){ s = s.length>24 ? s.slice(0,24)+"…" : s; return esc(s); }   /* 用户文本进 innerHTML 前必须转义 */
+function checkEchoes(force){
+  const now = Date.now();
+  let n = 0;
+  for(const r of S.releases){
+    if(!r || !Array.isArray(r.events)) continue;   /* 旧版/被污染的存档不致崩 */
+    for(const e of r.events){
+      if(!e.done && (force || e.at <= now)){
+        e.done = true;
+        if(!ECHO_TEXT[e.type]) continue;
+        if(e.type==="caught") addLight(8);
+        if(n < 3) whisperToast(ECHO_TEXT[e.type](r), 7500);
+        n++;
+      }
+    }
+  }
+  if(n) save();
+  return n;
+}
+setInterval(()=>{ if(!document.hidden) checkEchoes(false); }, 30e3);
+
+/* ---------- 收 · 接住 ---------- */
+const SEEDS = [
+  ["今天在便利店,店员多给了我一颗关东煮的丸子。突然觉得还能撑一撑。","感激"],
+  ["凌晨的洗衣机转起来,那个声音听起来像有人陪我。","安静"],
+  ["我把辞职信写好又删了。明天再说吧。","疲惫"],
+  ["楼下的猫今天让我摸了。它不知道它救了我一天。","孤单"],
+  ["如果你也睡不着,那我们算不算认识?","孤单"],
+  ["我妈打电话来,我说我挺好的。挂了之后哭了一会儿,现在真的好一点了。","迷茫"],
+  ["阳台的多肉冒了个新芽。就……想告诉一个人。","有点希望"],
+  ["今天什么都没做成。但我洗了头。","疲惫"],
+  ["地铁上有个小孩冲我笑,我差点哭出来。大概我太久没被无缘无故喜欢过了。","孤单"],
+  ["把手机调成静音一整天。没有人找我,但天蓝得很好看。","安静"],
+  ["考研二战失败了。今晚允许自己难过到天亮,明天再想别的。","迷茫"],
+  ["刚刚学会煮溏心蛋:六分半,关火,过冷水。送给同样一个人吃饭的你。","有点希望"],
+  ["加完班,末班地铁上只有我和一个打瞌睡的大叔。突然觉得我们像战友。","疲惫"],
+  ["我在这座城市第四年了,今天第一次有人问我「你老家是哪的」。聊了十分钟,很开心。","有点希望"]
+];
+let seedBag = [];
+function nextSeed(){
+  if(!seedBag.length) seedBag = SEEDS.map((s,i)=>i).sort(()=>Math.random()-0.5);
+  return SEEDS[seedBag.pop()];
+}
+
+let incomingTimer = null;
+function scheduleIncoming(delay){
+  clearTimeout(incomingTimer);
+  incomingTimer = setTimeout(spawnIncoming, (delay !== undefined) ? delay : rand(90e3, 200e3));
+}
+async function spawnIncoming(){
+  if(!S.joined || skyT>0.5){ scheduleIncoming(); return; }
+  const side = Math.random()<0.5 ? -1 : 1;
+  let data = null;
+  /* 真池优先:接住等待最久的真人纸萤火虫;池空回退共建者种子(宁缺毋假,种子始终如实标注) */
+  if(poolReady()){
+    const rows = await poolRPC("catch_paper", {p_client: S.cid});
+    if(rows && rows.length){
+      const r = rows[0];
+      data = { text: r.content, mood: r.mood, from: "来自一个真人 · 已飞了 " + r.waited_hours + " 小时", poolId: r.id, real: true };
+    }
+  }
+  if(!data){
+    const seed = nextSeed();
+    data = { text: seed[0], mood: seed[1], from: "来自共建者" };
+  }
+  papers.push({
+    x: side<0 ? -50 : W+50, y: rand(H*0.2, H*0.6),
+    vx: side<0 ? rand(0.5,0.8) : -rand(0.5,0.8), vy: rand(-0.05,0.15),
+    seed: rand(0,999), phase: rand(0,7),
+    mode:"in", age:0, catchable:true,
+    data
+  });
+  whisperToast("<span style='font-size:12px;color:var(--ink-faint)'>一只纸萤火虫,朝你飞来了。碰一碰它,或者按住,把它捧起来。</span>", 5600);
+  scheduleIncoming();
+}
+
+/* ---------- 点击命中 ---------- */
+const catchPanel = $("catchPanel"), catchText = $("catchText"), catchMeta = $("catchMeta");
+const replyRow = $("replyRow");
+let heldPaper = null;
+
+const candlePop = $("candlePop"), candleWho = $("candleWho");
+let candleTarget = null;
+let meDimUntil = 0;
+
+function doTap(x,y){
+  candlePop.classList.remove("show");
+  /* 触:一圈涟漪,拨动整片夜空的呼吸(不拨动位置) */
+  ripples.push({x, y, born: performance.now()/1000, owner:"A"});
+  if(ripples.length > (tide ? 10 : 6)) ripples.shift();
+  vibrate(6);
+  /* 0. 光粒蝠鲼:你唯一能对它做的,是放它走 */
+  if((pmState==="formed" || pmState==="rising") && pmc && dist(x,y,pmc.x,pmc.y) < pmc.span*0.62){
+    pmScatter(x, y); return;
+  }
+  /* 1. 纸萤火虫优先 */
+  const TR = TOUCH ? 58 : 42;
+  for(const p of papers){
+    if(p.catchable && p.mode==="in" && dist(x,y,p.x,p.y) < TR){ openCatch(p); return; }
+  }
+  /* 2. 守夜人 */
+  if(dist(x,y,watchman.x,watchman.y) < (TOUCH ? 54 : 40)){ $("watchPanel").classList.add("show"); return; }
+  /* 3. 普通萤火虫 → 蜡烛(触屏半径收紧:随手一点不该弹蜡烛) */
+  if(S.joined){
+    let best=null, bd=1e9;
+    const CR = TOUCH ? 40 : 38;
+    for(const f of flies){
+      if(f===me || f.kind==="watch" || f.kind==="peer") continue;
+      const d = dist(x,y,f.x,f.y);
+      if(d<CR && d<bd){ best=f; bd=d; }
+    }
+    if(best){ openCandle(best); return; }
+  }
+}
+function dist(a,b,c,d){ return Math.hypot(a-c,b-d); }
+
+function openCatch(p){
+  heldPaper = p;
+  p.mode = "held"; p.catchable = false;
+  catchText.textContent = "「" + p.data.text + "」";
+  catchMeta.textContent = (p.data.mood ? "心情 · "+p.data.mood+"　　" : "") + p.data.from;
+  replyRow.style.display = "none";
+  $("catchHint").style.display = "";
+  $("catchFly").style.display = ""; $("catchKeep").style.display = "";
+  $("catchKeep").textContent = "收 下";
+  catchPanel.classList.add("show");
+}
+$("catchFly").addEventListener("click", ()=>{
+  catchPanel.classList.remove("show");
+  if(heldPaper && heldPaper.data && heldPaper.data.poolId){
+    poolRPC("resolve_paper", {p_client: S.cid, p_id: heldPaper.data.poolId, p_action: "fly", p_echo: null});
+  }
+  if(heldPaper){
+    heldPaper.mode="out";
+    heldPaper.vx = heldPaper.x<W/2 ? 0.55 : -0.55; heldPaper.vy = -0.4; heldPaper.fade = 1.4;
+  }
+  S.passedCount++; addLight(2); save();
+  whisperToast("你替它继续找,那个能接住它的人。<br><span style='font-size:11px;color:var(--ink-faint)'>放走不是冷漠。守夜人会在天亮前接住它。</span>", 6000);
+  heldPaper=null;
+});
+let pendingPoolId = null;
+function resolvePoolKeep(echo){
+  if(pendingPoolId){
+    poolRPC("resolve_paper", {p_client: S.cid, p_id: pendingPoolId, p_action: "keep", p_echo: echo || null});
+    pendingPoolId = null;
+  }
+}
+$("catchKeep").addEventListener("click", ()=>{
+  if(replyRow.style.display==="none"){
+    /* 第一步:收下 → 询问是否带一句话回去 */
+    S.caughtCount++; addLight(3); save();
+    pendingPoolId = (heldPaper && heldPaper.data) ? heldPaper.data.poolId : null;
+    if(heldPaper){ heldPaper.fade=0; }
+    catchText.innerHTML = "它现在是你的了。<br><span style='font-size:12px;color:var(--ink-faint)'>要不要让它带一个字,回到放飞它的人那里?</span>";
+    catchMeta.textContent = "";
+    $("catchHint").style.display = "none";
+    replyRow.style.display = "flex";
+    replyRow.innerHTML = "";
+    ["谢谢","抱抱","我读到了","你不是一个人"].forEach(w=>{
+      const b = document.createElement("div");
+      b.className = "mood"; b.textContent = w;
+      b.onclick = ()=>{ resolvePoolKeep(w); closeCatch(`它带着「${w}」飞回去了。`); };
+      replyRow.appendChild(b);
+    });
+    $("catchFly").style.display = "none";
+    $("catchKeep").textContent = "什么都不带,也很好";
+  }else{
+    resolvePoolKeep(null);
+    closeCatch("你收下了它。这就够了。");
+  }
+});
+function closeCatch(msg){
+  catchPanel.classList.remove("show");
+  whisperToast(msg + "<br><span style='font-size:11px;color:var(--ink-faint)'>你的光,亮了一点。</span>", 5200);
+  heldPaper = null;
+}
+$("watchClose").addEventListener("click", ()=> $("watchPanel").classList.remove("show"));
+
+/* ---------- 蜡烛 ---------- */
+function todayStr(){ return new Date().toDateString(); }
+function candleAvailable(){ return S.candleDate !== todayStr(); }
+let candleHideTimer = null;
+function openCandle(f){
+  candleTarget = f;
+  candleWho.textContent = f.kind==="dim" ? "一只很暗的萤火虫" : "一只萤火虫 · 一个真人";
+  const can = candleAvailable();
+  $("candleGive").disabled = !can;
+  $("candleHint").textContent = can
+    ? "你的光会暗一瞬。TA 不会知道是谁。"
+    : "今天的蜡烛已经给出去了。每天只有一根——它不是货币,是今天的心意。";
+  /* 位置钳制在屏幕内(萤火虫贴边时气泡不再飞出画面) */
+  candlePop.style.left = clamp(f.x, 110, W-110)+"px";
+  candlePop.style.top  = clamp(f.y, 150, H-60)+"px";
+  candlePop.classList.add("show");
+  clearTimeout(candleHideTimer);
+  candleHideTimer = setTimeout(()=>candlePop.classList.remove("show"), 3600);   /* 不理它就自己淡走 */
+}
+$("candleGive").addEventListener("click", ()=>{
+  if(!candleAvailable() || !candleTarget) return;
+  candlePop.classList.remove("show");
+  S.candleDate = todayStr(); S.candlesGiven++; save();
+  meDimUntil = Date.now() + 60e3;      /* 演示:暗 60 秒(正式版 1 小时) */
+  const tgt = candleTarget;
+  const wasDim = tgt.kind==="dim";
+  const cOrigin = lantern ? lantern : (me ? me : {x: W/2, y: H*0.6});
+  motes.push({
+    x: cOrigin.x, y: cOrigin.y, tx: tgt.x, ty: tgt.y, t:0, dur: 2.2,
+    onDone(){
+      tgt.gift = Math.min(2, tgt.gift+1); tgt.giftFlash = 1.5;
+      if(tgt.kind==="dim") tgt.kind = "human", tgt.base = Math.max(tgt.base, 0.4);
+    }
+  });
+  addLight(6);
+  whisperToast(
+    wasDim
+    ? "你的光暗了一瞬——它去了 TA 那里。<br><span style='font-size:11px;color:var(--ink-faint)'>你点亮了一只很暗的萤火虫。TA 永远不会知道是谁。</span>"
+    : "你的光暗了一瞬——它去了 TA 那里。<br><span style='font-size:11px;color:var(--ink-faint)'>两个人都暗了一点,又都被对方点亮。这就是连接的真相。</span>",
+    7000
+  );
+  candleTarget = null;
+});
+addEventListener("click", e=>{
+  if(!candlePop.contains(e.target) && e.target!==canvas) candlePop.classList.remove("show");
+}, true);
+
+/* ---------- 黎明(演示) ---------- */
+const dawnEl = $("dawn"), dawnBig = $("dawnBig"), dawnStats = $("dawnStats");
+$("demoDawn").addEventListener("click", ()=>{
+  if(dawnAnim) return;
+  /* 快进:先结算这一夜的回声 */
+  const echoed = checkEchoes(true);
+  whisperToast("<span style='font-size:12px;color:var(--ink-faint)'>夜,快进了。天边开始泛白……</span>", 4000);
+  let t = 0;
+  dawnAnim = (dt)=>{
+    t += dt / (REDUCED ? 4 : 14);           /* 14 秒天亮 */
+    skyT = clamp(t, 0, 1);
+    if(skyT>=1){
+      dawnAnim = null;
+      showDawnScreen(echoed);
+    }
+  };
+});
+function showDawnScreen(echoed){
+  const awake = 8000 + Math.floor(nHash(new Date().getDate(), 7)*9000);
+  const caught = 900 + Math.floor(nHash(new Date().getDate(), 13)*800);
+  dawnBig.innerHTML = `昨夜,有 ${awake.toLocaleString()} 个人在这里醒着。<br>现在是白天了。去生活吧。<br>今晚见。`;
+  const mine = [];
+  if(S.releases.length) mine.push(`你放飞过 ${S.releases.length} 只纸萤火虫`);
+  if(S.caughtCount)     mine.push(`收下过 ${S.caughtCount} 只`);
+  if(S.passedCount)     mine.push(`替 ${S.passedCount} 只继续找过路`);
+  if(S.candlesGiven)    mine.push(`留过 ${S.candlesGiven} 根蜡烛`);
+  const leftoverGlow = (S.glowDate === todayStr() && (S.glowLeft||0) > 0) ? S.glowLeft : 0;
+  if(leftoverGlow){ S.glowLeft = 0; save(); }
+  dawnStats.innerHTML =
+    `昨夜,有 ${caught.toLocaleString()} 句话被人接住了。今天的日出,是它们变成的光。` +
+    (leftoverGlow ? `<br>你没散完的荧光,化作了晨光。` : "") +
+    (mine.length ? `<br><br>${mine.join(" · ")}。` : "") +
+    `<br><br><span style="opacity:.6;font-size:11px">不想去也没关系。夜空傍晚就回来。这里记得你。</span>`;
+  dawnEl.classList.add("show");
+  foldBtn.classList.remove("show");
+}
+$("backNight").addEventListener("click", ()=>{
+  dawnEl.classList.remove("show");
+  let t = 1;
+  dawnAnim = (dt)=>{
+    t -= dt/6; skyT = clamp(t,0,1);
+    if(skyT<=0){ dawnAnim=null; if(S.joined && !S.lanternOut) foldBtn.classList.add("show"); }
+  };
+});
+
+/* ---------- 演示:召一只纸萤火虫 ---------- */
+$("demoIncoming").addEventListener("click", ()=>{
+  if(!S.joined){ whisperToast("<span style='font-size:12px;color:var(--ink-faint)'>先成为一点光,纸萤火虫才找得到你。</span>", 4200); return; }
+  clearTimeout(incomingTimer);
+  spawnIncoming();
+});
+
+/* ---------- #7 荧光吹散:呼吸层的可视化 ---------- */
+const glowSeeds = [];
+let landToastShown = false;
+function glowAvailToday(){
+  const td = todayStr();
+  if(S.glowDate !== td){ S.glowDate = td; S.glowLeft = 10; save(); }
+  return S.glowLeft || 0;
+}
+function spawnGlowPalm(){
+  if(!me) return;
+  const n = glowAvailToday();
+  for(let i=0;i<n;i++){
+    glowSeeds.push({
+      mode:"palm", owner:"A", x: me.x, y: me.y, vx:0, vy:0,
+      seed: rand(0,999), ang: i/n*Math.PI*2, target:null, windUntil:0, dead:false
+    });
+  }
+}
+function pickDimFlies(n){
+  return flies
+    .filter(f => f.kind!=="me" && f.kind!=="watch" && f.kind!=="peer")
+    .sort((a,b) => (a.base+a.gift) - (b.base+b.gift))
+    .slice(0, Math.max(n,1));
+}
+function releaseGlow(){
+  const palm = glowSeeds.filter(s => s.mode==="palm");
+  if(!palm.length) return;
+  const v = releaseVelocity();
+  const targets = pickDimFlies(palm.length);
+  const t0 = performance.now()/1000;
+  landToastShown = false;
+  palm.forEach((s,i)=>{
+    s.mode = "wind";
+    s.vx = clamp(v.x, -500, 500)*rand(0.35, 0.85);
+    s.vy = clamp(v.y, -500, 500)*rand(0.35, 0.85) - 40;
+    s.windUntil = t0 + rand(1.0, 2.8);
+    s.target = targets[i % targets.length];
+  });
+  S.glowLeft = Math.max(0, (S.glowLeft||0) - palm.length);
+  addLight(Math.min(palm.length, 10));
+  save();
+  whisperToast("你把今天剩下的温柔,还给了夜空。<br><span style='font-size:11px;color:var(--ink-faint)'>风会替你送到。</span>", 5600);
+}
+function updateGlowSeed(s, t, dt){
+  if(s.mode==="palm"){
+    const P = (s.owner==="B") ? mouse2 : mouse;   /* 各自的荧光,绕各自的指尖 */
+    const tx = P.x + Math.cos(s.ang + t*0.5)*26;
+    const ty = P.y - 26 + Math.sin(s.ang + t*0.5)*10;
+    const k=30, c=11;
+    s.vx += ((tx-s.x)*k - s.vx*c)*dt;
+    s.vy += ((ty-s.y)*k - s.vy*c)*dt;
+    s.x += s.vx*dt; s.y += s.vy*dt + Math.sin(t*2+s.seed)*0.1;
+  }else if(s.mode==="wind"){
+    const fv = sampleField(s.x, s.y);
+    s.vx += fv.x*0.6*dt + (noise1(s.seed, t*0.3)-0.5)*30*dt;
+    s.vy += fv.y*0.6*dt + (noise1(s.seed+7, t*0.3)-0.5)*30*dt - 6*dt;
+    s.vx *= 0.99; s.vy *= 0.99;
+    s.x += s.vx*dt; s.y += s.vy*dt;
+    if(t > s.windUntil) s.mode = "toTarget";
+  }else{
+    if(!s.target || !flies.includes(s.target)) s.target = pickDimFlies(1)[0];
+    if(!s.target){ s.dead = true; return; }
+    const dx = s.target.x-s.x, dy = s.target.y-s.y, d = Math.hypot(dx,dy)||1;
+    s.vx += (dx/d)*260*dt; s.vy += (dy/d)*260*dt;
+    s.vx *= 0.94; s.vy *= 0.94;
+    s.x += s.vx*dt; s.y += s.vy*dt;
+    /* 兜底:飘得太远太久的,风会直接把它送到 */
+    const overdue = t > s.windUntil + 15;
+    if(d < 14 || overdue){
+      s.dead = true;
+      s.target.gift = Math.min(2, s.target.gift + 0.35);
+      s.target.giftFlash = Math.max(s.target.giftFlash, 0.9);
+      if(!landToastShown){
+        landToastShown = true;
+        tone(620, 0.18, 0.02); haptic(6);
+        whisperToast("有一点光,落在了 TA 身上。<br><span style='font-size:11px;color:var(--ink-faint)'>风送来的,没有名字。</span>", 5600);
+      }
+    }
+  }
+}
+
+/* ---------- #10 蝠鲼掠空:世界比你大的证据(无文案) ---------- */
+let manta = null;
+function summonManta(quick){
+  if(manta) return;
+  const fromLeft = Math.random() < 0.5;
+  manta = {
+    t: 0, dur: 26,
+    x0: fromLeft ? -260 : W+260, x1: fromLeft ? W+260 : -260,
+    y0: rand(H*0.12, H*0.4), y1: rand(H*0.2, H*0.55),
+    amp: rand(28, 55), seed: rand(0, 99),
+    span: Math.min(W, H)*0.46,
+    x: fromLeft ? -260 : W+260, y: H*0.3
+  };
+  /* 演示触发:直接从屏幕边缘进场,一两秒内可见 */
+  if(quick) manta.t = 200 / Math.abs(manta.x1 - manta.x0);
+}
+function updateManta(dt, t){
+  if(!manta) return;
+  manta.t += dt/manta.dur;
+  if(manta.t >= 1){ manta = null; return; }
+  const e = manta.t;
+  const prevYm = manta.y;
+  manta.x = lerp(manta.x0, manta.x1, e);
+  manta.y = lerp(manta.y0, manta.y1, e) + Math.sin(e*4 + manta.seed)*manta.amp;
+  manta.vy = (manta.y - prevYm)/Math.max(dt, 1e-3);   /* 用于入弯压弯 */
+  /* 翼尖写入流场:萤火虫被尾流真实托起 */
+  const dir = manta.x1 > manta.x0 ? 1 : -1;
+  const flap = Math.sin(t*0.9 + manta.seed);
+  splatField(manta.x - dir*manta.span*0.1, manta.y - manta.span*0.28*Math.abs(flap), dir*26, -18*flap);
+  splatField(manta.x - dir*manta.span*0.1, manta.y + manta.span*0.28*Math.abs(flap), dir*26,  18*flap);
+}
+function drawManta(t){
+  /* 动漫简笔画线条版:几根发光的线,灵动游弋 */
+  if(!manta) return;
+  const {x, y, span, seed} = manta;
+  const dir = manta.x1 > manta.x0 ? 1 : -1;
+  const flap  = Math.sin(t*1.5 + seed);                          /* 翼拍 */
+  const bank  = clamp((manta.vy||0)*0.015, -0.25, 0.25);         /* 入弯压弯:由路径曲率驱动才是活的 */
+  const W2 = span/2;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(bank*dir);
+  ctx.scale(dir, 1);
+  ctx.globalCompositeOperation = "lighter";
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+
+  /* 翼缘的Y坐标:正弦波沿翼展传播,翼尖滞后于翼根(绸带感) */
+  const wy = (u, side) => side * u*W2*0.6 * (1 + 0.3*flap*Math.sin(u*2.1 - t*2.3));
+
+  /* 双层描线:外层柔光,内层亮线 —— 星座图式的发光简笔画 */
+  const layers = [[6, 0.045], [1.4, 0.3]];
+  for(let li=0; li<layers.length; li++){
+    ctx.lineWidth = layers[li][0];
+    ctx.strokeStyle = "rgba(190,228,238," + layers[li][1] + ")";
+    ctx.beginPath();
+    /* 上翼:头 → 前缘 → 翼尖 → 后缘 → 尾根 */
+    ctx.moveTo(W2*0.52, 0);
+    ctx.bezierCurveTo(W2*0.40, -W2*0.18, W2*0.06, wy(0.72,-1), -W2*0.34, wy(1,-1));
+    ctx.bezierCurveTo(-W2*0.30, wy(0.5,-1)*0.45, -W2*0.30, -W2*0.04, -W2*0.42, 0);
+    /* 下翼镜像 */
+    ctx.moveTo(W2*0.52, 0);
+    ctx.bezierCurveTo(W2*0.40, W2*0.18, W2*0.06, wy(0.72,1), -W2*0.34, wy(1,1));
+    ctx.bezierCurveTo(-W2*0.30, wy(0.5,1)*0.45, -W2*0.30, W2*0.04, -W2*0.42, 0);
+    /* 头鳍:两根小卷须 */
+    ctx.moveTo(W2*0.50, -W2*0.05);
+    ctx.quadraticCurveTo(W2*0.62, -W2*0.11, W2*0.67, -W2*0.04);
+    ctx.moveTo(W2*0.50, W2*0.05);
+    ctx.quadraticCurveTo(W2*0.62, W2*0.11, W2*0.67, W2*0.04);
+    /* 长尾:细正弦摆,越远摆幅越大 */
+    ctx.moveTo(-W2*0.42, 0);
+    for(let i=1; i<=14; i++){
+      const u = i/14;
+      ctx.lineTo(-W2*0.42 - u*W2*0.8, Math.sin(u*5 - t*3.4 + seed)*W2*0.06*u);
+    }
+    ctx.stroke();
+  }
+  /* 背上几粒星点,像星座的节点 */
+  ctx.fillStyle = "rgba(214,240,246,0.55)";
+  for(let i=0; i<5; i++){
+    const sx = W2*(0.3 - 0.16*i);
+    const sy = Math.sin(seed + i*2.3)*W2*0.08;
+    ctx.fillRect(sx, sy, 1.8, 1.8);
+  }
+  ctx.restore();
+  ctx.globalCompositeOperation = "source-over";
+}
+$("demoManta").addEventListener("click", ()=>summonManta(true));
+if(REDUCED){
+  const mbtn = $("demoMotion");
+  mbtn.style.display = "";
+  mbtn.addEventListener("click", ()=>{
+    try{ localStorage.setItem("ff_motion", "on"); }catch(e){}
+    location.reload();
+  });
+  setTimeout(()=>whisperToast("你的设备开启了「减少动效/省电」,夜空静止了。<br><span style='font-size:11px;color:var(--ink-faint)'>右下角「✨ 恢复夜空的流动」可以唤醒它。</span>", 9000), 8000);
+}
+/* 手势指南(测试期辅助) */
+$("demoGuide").addEventListener("click", ()=>{
+  whisperToast("<b>触</b> 点一下水面,涟漪拨动整片夜空的呼吸", 4600);
+  whisperToast("<b>抚</b> 慢慢划过,萤火虫顺着你手带起的水流偏航", 4600);
+  whisperToast("<b>停</b> 手指停住 3 秒,最近的一只会慢慢靠过来,停在你身边", 4600);
+  whisperToast("<b>掬</b> 按住纸萤火虫,把它捧在手心;<b>扬</b> 甩腕交还给风", 4600);
+  whisperToast("在一只萤火虫旁停留 3 秒,它的呼吸会与你<b>同频</b>", 4600);
+  whisperToast("<b>长按自己的光</b>,今天的荧光会浮出掌心,吹散给夜空", 4600);
+  whisperToast("<b>按住空旷处</b>,整个世界会跟着你的呼吸涨落", 4600);
+  whisperToast("撑不住的夜,可以「<b>替我提灯</b>」——把光交给夜空保管,零义务", 4600);
+  whisperToast("<b>≈ 同一片潮水</b>(两个人,一人一指):点水=<b>和</b> · 同时停住=<b>同息</b> · 在搁浅者两侧守着=<b>共掬</b> · 顺着 TA 的风一甩=<b>接扬</b>", 5600);
+});
+
+/* ---------- #9 声之光斑:9秒·本地·变声·刷新即散 ---------- */
+const voiceSpots = [];
+let recRig = null;   // {stream, src, proc, chunks, timer}
+function makeIR(octx, dur){
+  const len = Math.floor(octx.sampleRate*dur);
+  const buf = octx.createBuffer(1, len, octx.sampleRate);
+  const d = buf.getChannelData(0);
+  for(let i=0;i<len;i++) d[i] = (Math.random()*2-1)*Math.pow(1-i/len, 2.8)*0.5;
+  return buf;
+}
+async function processVoice(chunks, sampleRate){
+  /* 拼 PCM → 变声(重采样±3~4半音)+ 夜色(lowpass+混响)。原始数据用后即弃 */
+  const total = chunks.reduce((s,c)=>s+c.length, 0);
+  if(total < sampleRate*0.3) return null;                    // 太短,当作没说
+  const raw = new Float32Array(total);
+  let off = 0; for(const c of chunks){ raw.set(c, off); off += c.length; }
+  const semis = (Math.random()<0.5 ? -1 : 1) * (3 + Math.random());
+  const rate = Math.pow(2, semis/12);
+  const outLen = Math.ceil(total/rate) + sampleRate*2;       // 混响尾巴
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if(!OAC) return null;
+  const octx = new OAC(1, outLen, sampleRate);
+  const buf = octx.createBuffer(1, total, sampleRate);
+  buf.getChannelData(0).set(raw);
+  const src = octx.createBufferSource(); src.buffer = buf; src.playbackRate.value = rate;
+  const lp = octx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 3200;
+  const conv = octx.createConvolver(); conv.buffer = makeIR(octx, 1.8);
+  const dry = octx.createGain(); dry.gain.value = 0.75;
+  const wet = octx.createGain(); wet.gain.value = 0.45;
+  src.connect(lp); lp.connect(dry); dry.connect(octx.destination);
+  lp.connect(conv); conv.connect(wet); wet.connect(octx.destination);
+  src.start();
+  return await octx.startRendering();
+}
+function playVoice(vs, muffled, d=0){
+  const ctx = audioCtx();
+  if(!ctx || ctx.state!=="running") return;
+  try{
+    const src = ctx.createBufferSource(); src.buffer = vs.buffer;
+    const lp = ctx.createBiquadFilter(); lp.type = "lowpass";
+    const g = ctx.createGain();
+    if(muffled){
+      lp.frequency.value = lerp(2400, 600, Math.min(1, d/220));
+      g.gain.value = 0.38;
+      src.connect(lp); lp.connect(g); g.connect(ctx.destination);
+      src.start(); src.stop(ctx.currentTime + 1.6);          // 只听见一角
+    }else{
+      lp.frequency.value = 9000; g.gain.value = 0.85;
+      src.connect(lp); lp.connect(g); g.connect(ctx.destination);
+      src.start();
+    }
+  }catch(e){}
+}
+$("demoVoice").addEventListener("click", async ()=>{
+  const btn = $("demoVoice");
+  if(recRig){                                                 /* 第二次点击 = 提前结束 */
+    finishRecording(); return;
+  }
+  const ctx = audioCtx();
+  if(!ctx || !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)){
+    btn.textContent = "🎙 夜空听不到";
+    whisperToast(window.isSecureContext === false
+      ? "这种打开方式(非 https)用不了麦克风。<br><span style='font-size:11px;color:var(--ink-faint)'>用云端链接在浏览器里直接打开,就能对夜空说话。</span>"
+      : "这台设备没有可用的麦克风接口。", 7000);
+    setTimeout(()=>{ btn.textContent = "🎙 对夜空说一句(9秒·本地)"; }, 7000);
+    return;
+  }
+  try{
+    if(ctx.state !== "running"){ try{ await ctx.resume(); }catch(e){} }   /* 移动端:授权后仍可能 suspended */
+    /* 嵌套页面里授权弹窗可能被吞掉、Promise 永远挂起 → 6 秒超时保护 */
+    btn.textContent = "🎙 正在请求麦克风…";
+    const stream = await Promise.race([
+      navigator.mediaDevices.getUserMedia({audio:true}),
+      new Promise((_, rej)=>setTimeout(()=>rej(new Error("gum-timeout")), 6000))
+    ]);
+    const src = ctx.createMediaStreamSource(stream);
+    const proc = ctx.createScriptProcessor(4096, 1, 1);
+    const mute = ctx.createGain(); mute.gain.value = 0;
+    const chunks = [];
+    proc.onaudioprocess = e => chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+    src.connect(proc); proc.connect(mute); mute.connect(ctx.destination);
+    recRig = {stream, src, proc, mute, chunks, timer: setTimeout(finishRecording, 9000)};
+    btn.textContent = "🎙 …夜空在听(再点一下结束)";
+  }catch(e){
+    btn.textContent = "🎙 夜空听不到";
+    whisperToast(IFRAMED
+      ? "这个页面被嵌在预览框里,麦克风被浏览器拦下了。<br><span style='font-size:11px;color:var(--ink-faint)'>用浏览器直接打开本文件,就能对夜空说话。</span>"
+      : "麦克风没有授权,或被这台设备拦下了。<br><span style='font-size:11px;color:var(--ink-faint)'>可以在浏览器设置里允许麦克风后再试。</span>", 7000);
+    setTimeout(()=>{ btn.textContent = "🎙 对夜空说一句(9秒·本地)"; }, 7000);
+  }
+});
+async function finishRecording(){
+  if(!recRig) return;
+  const {stream, src, proc, mute, chunks, timer} = recRig;
+  recRig = null;
+  clearTimeout(timer);
+  try{ proc.disconnect(); src.disconnect(); mute.disconnect(); }catch(e){}
+  stream.getTracks().forEach(tr => tr.stop());
+  const btn = $("demoVoice");
+  btn.textContent = "🎙 隔着夜风,折进光里……";
+  const rendered = await processVoice(chunks, AC.sampleRate).catch(()=>null);
+  chunks.length = 0;                                          /* 原始音频即弃 */
+  if(!rendered){
+    btn.textContent = "🎙 对夜空说一句(9秒·本地)";
+    whisperToast("<span style='font-size:12px;color:var(--ink-faint)'>太轻了,夜空没有听清。再说一次?</span>", 4200);
+    return;
+  }
+  const spot = {
+    x: (me ? me.x : W*0.5) + rand(-60,60),
+    y: (me ? me.y : H*0.5) - rand(30,80),
+    buffer: rendered, seed: rand(0,99), lastTease: performance.now()/1000 + 6
+  };
+  voiceSpots.push(spot);
+  if(voiceSpots.length > 4) voiceSpots.shift();   /* 内存上限:最多留4枚声之光斑 */
+  btn.textContent = "🎙 对夜空说一句(9秒·本地)";
+  whisperToast("听——这是隔着夜风的你。<br><span style='font-size:11px;color:var(--ink-faint)'>它落在了你身边,只存在于这一夜,不上传。靠近能听见一角,按住能听完。</span>", 7600);
+  setTimeout(()=>playVoice(spot, false), 900);   /* 立刻完整播一遍,给录音者即时反馈 */
+}
+
+/* ---------- #11 性能护栏 ---------- */
+let lowFX = false, frameAvg = 16, slowAccum = 0;
+function degradeFX(){
+  slowAccum = 0;
+  const target = Math.max(40, Math.floor(flies.length*0.85));
+  for(let i=flies.length-1; i>=0 && flies.length>target; i--){
+    if(flies[i].kind==="human" || flies[i].kind==="dim") flies.splice(i,1);
+  }
+  if(!lowFX && dprCap > 1){ dprCap = 1; resize(); }   /* 降档同时降像素密度,防低端 GPU 持续发热 */
+  lowFX = true;
+}
+
+/* ---------- 痕迹 v0「夜空记得你」(圆桌决议 10):昨晚你停留过的位置,今晚一粒极暗的光 ---------- */
+let lastDwellSave = 0, pastDwells = [];
+(function loadDwells(){
+  if(!Array.isArray(S.dwells)) S.dwells = [];
+  const dayStart = new Date(); dayStart.setHours(6,0,0,0);          /* 以清晨6点为「夜」的分界 */
+  const cutoff = Date.now() - 7*86400000;
+  S.dwells = S.dwells.filter(d => d && d.at > cutoff);
+  pastDwells = S.dwells.filter(d => d.at < dayStart.getTime());
+  save();
+})();
+function recordDwell(now){
+  if(!mouse.inside || now - mouse.movedAt < 6000) return;
+  if(now - lastDwellSave < 30000) return;
+  lastDwellSave = now;
+  S.dwells.push({x: mouse.x/W, y: mouse.y/H, at: Date.now()});
+  if(S.dwells.length > 24) S.dwells.shift();
+  save();
+}
+
+/* ---------- 世界的自主性:无常事件(艺术家脑暴 08)---------- */
+const worldEvents = { nextAt: performance.now() + rand(35e3, 80e3) };
+let meteor = null, gust = null;
+function worldTick(now, t, dt){
+  if(REDUCED || skyT > 0.3) return;
+  if(now > worldEvents.nextAt){
+    worldEvents.nextAt = now + rand(60e3, 150e3);
+    const r = Math.random();
+    if(r < 0.28){
+      meteor = { x: rand(W*0.15, W*0.85), y: rand(H*0.05, H*0.3), ang: rand(2.2, 2.9), t: 0 };
+    }else if(r < 0.56){
+      gust = { t: 0, dir: Math.random()<0.5 ? -1 : 1, y: rand(H*0.25, H*0.7) };
+    }else if(r < 0.8){
+      startVisit();
+    }else{
+      startPairBreath();
+    }
+  }
+  if(meteor){ meteor.t += dt/1.4; if(meteor.t >= 1) meteor = null; }
+  if(gust){
+    gust.t += dt/2.2;
+    const gx = gust.dir < 0 ? W*(1-gust.t) : W*gust.t;
+    splatField(gx, gust.y,      gust.dir*260, 0);
+    splatField(gx, gust.y+80,   gust.dir*200, 18);
+    splatField(gx, gust.y-80,   gust.dir*200, -18);
+    if(gust.t >= 1) gust = null;
+  }
+}
+function startVisit(){
+  if(!me || S.lanternOut) return;
+  const cands = flies.filter(f => f.kind==="human" && !f.visit);
+  const v = cands[Math.floor(Math.random()*cands.length)];
+  if(v) v.visit = { phase: "come", until: performance.now() + 20e3 };
+}
+function startPairBreath(){
+  const hums = flies.filter(f => f.kind==="human" && !f.pair);
+  if(hums.length < 2) return;
+  const a = hums[Math.floor(Math.random()*hums.length)];
+  let best = null, bd = 1e9;
+  for(const b of hums){ if(b===a) continue; const d = dist(a.x,a.y,b.x,b.y); if(d<bd){ bd=d; best=b; } }
+  if(!best) return;
+  a.pair = best; best.pair = a;
+  a.pairUntil = best.pairUntil = performance.now() + 25e3;
+}
+
+/* ---------- 潮汐呼吸与呼吸的地层(脑暴 08/09)---------- */
+let breath = null, breathFac = 1;
+function tidalFactor(ts){
+  const c = ts % 12;                       /* 吸4s → 停2s → 呼6s */
+  if(c < 4) return 0.7 + 0.48*(c/4);
+  if(c < 6) return 1.18;
+  return 1.18 - 0.48*((c-6)/6);
+}
+function startBreath(x, y){
+  breath = { x, y, t0: performance.now() };
+  if(!S.breaths) S.breaths = [];
+  for(const b of S.breaths){
+    if(dist(x, y, b.x, b.y) < 90){
+      const days = Math.floor((Date.now() - b.at)/86400000);
+      whisperToast("这片空气记得你" + (days > 0 ? " " + days + " 天前" : "之前") + "的呼吸。", 5600);
+      break;
+    }
+  }
+}
+function endBreath(){
+  if(!breath) return;
+  const durS = (performance.now() - breath.t0)/1000;
+  if(durS >= 10){
+    if(!S.breaths) S.breaths = [];
+    S.breaths.push({ x: breath.x, y: breath.y, at: Date.now() });
+    if(S.breaths.length > 40) S.breaths.shift();
+    save();
+  }
+  /* 呼吸满一轮潮汐(≥12秒):今夜涨潮——概率抬升,不承诺,不解释 */
+  if(durS >= 12 && pmState === "dormant"){
+    tideBoost = true;
+    pmNextChance = performance.now() + rand(15e3, 50e3);
+  }
+  breath = null; breathFac = 1;
+}
+
+/* ---------- 托灯:今晚,替我提灯(脑暴 09)---------- */
+let lantern = null;
+function setLantern(on){
+  const btn = $("demoLantern");
+  if(on){
+    if(!me){ whisperToast("<span style='font-size:12px;color:var(--ink-faint)'>先成为一点光,才有灯可托。</span>", 4200); return; }
+    S.lanternOut = true; S.lanternAt = Date.now();
+    S.lanternX = me.x; S.lanternY = Math.max(60, H*0.16);
+    lantern = { x: S.lanternX, y: S.lanternY, seed: rand(0,9) };
+    foldBtn.classList.remove("show");
+    btn.textContent = "🏮 取回我的灯";
+    whisperToast("你的光交给夜空保管了。<br><span style='font-size:11px;color:var(--ink-faint)'>今晚,你可以只是看着。零义务。</span>", 6600);
+  }else{
+    const kept = Date.now() - (S.lanternAt || Date.now());
+    S.lanternOut = false; lantern = null;
+    if(me) foldBtn.classList.add("show");
+    btn.textContent = "🏮 今晚,替我提灯";
+    if(kept > 90e3 && Math.random() < 0.7){
+      addLight(4); if(me) me.giftFlash = 1.1;
+      whisperToast("有人路过你的灯,替它挡了一会儿风。<br><span style='font-size:11px;color:var(--ink-faint)'>你不在的时候,它没有独自待着。</span>", 6600);
+    }else{
+      whisperToast("你把光取了回来。", 4200);
+    }
+  }
+  save();
+}
+$("demoLantern").addEventListener("click", ()=>setLantern(!S.lanternOut));
+if(S.lanternOut){
+  lantern = { x: S.lanternX || W*0.5, y: S.lanternY || H*0.16, seed: rand(0,9) };
+  $("demoLantern").textContent = "🏮 取回我的灯";
+}
+
+/* ---------- 倾斜的夜空:视差(脑暴 08,Android 免权限)---------- */
+let tiltX = 0, tiltY = 0;
+addEventListener("deviceorientation", ev=>{
+  if(ev.gamma === null && ev.beta === null) return;
+  const gx = clamp((ev.gamma||0)/40, -1, 1);
+  const gy = clamp(((ev.beta||0) - 40)/40, -1, 1);
+  tiltX += (gx - tiltX)*0.06;
+  tiltY += (gy - tiltY)*0.06;
+});
+
+/* ---------- 在场即给予(脑暴 09:给予的阶梯往下修到「在场」)---------- */
+setInterval(()=>{
+  if(!document.hidden && S.joined && skyT < 0.3) addLight(1);   /* 无声,无表扬 */
+}, 8*60e3);
+
+/* ---------- P0.5 · 真人共享纸萤火虫池(Supabase REST,零依赖)----------
+   宁缺毋假:池空时回退共建者种子;危机内容不入公共池;年龄门槛前置。 */
+const POOL = {
+  url: "",   // 共享池默认关闭；高级用户可通过 localStorage ff_pool_url / ff_pool_key 自行配置
+  key: ""
+};
+try{
+  POOL.url = localStorage.getItem("ff_pool_url") || POOL.url;
+  POOL.key = localStorage.getItem("ff_pool_key") || POOL.key;
+}catch(e){}
+if(!S.cid){
+  S.cid = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+        : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c=>{
+            const r = Math.random()*16|0; return (c==="x" ? r : (r&0x3|0x8)).toString(16);
+          });
+  save();
+}
+if(!S.echoSeen) S.echoSeen = {};
+function poolConfigured(){ return !!(POOL.url && POOL.key); }
+function poolReady(){ return poolConfigured() && S.ageOK === true && !S.minor; }
+async function poolRPC(fn, args){
+  if(!poolConfigured()) return null;
+  try{
+    const res = await fetch(POOL.url + "/rest/v1/rpc/" + fn, {
+      method: "POST",
+      headers: { "apikey": POOL.key, "Authorization": "Bearer " + POOL.key, "Content-Type": "application/json" },
+      body: JSON.stringify(args)
+    });
+    if(!res.ok) return null;
+    const txt = await res.text();
+    return txt ? JSON.parse(txt) : true;
+  }catch(e){ return null; }
+}
+/* 危机分流(危机专家管线):这些话不飞向陌生人 */
+const CRISIS_RE = /(想死|不想活|自杀|自尽|轻生|割腕|割手|安眠药|结束(自己|生命|一切)|活不下去|跳楼|上吊|烧炭|遗书|没有明天)/;
+function crisisScreen(text){ return CRISIS_RE.test(text); }
+/* 年龄门槛(一次性;未满则真人池静默关闭,单机完整保留) */
+function ensureAgeGate(){
+  if(!poolConfigured() || S.ageOK === true || S.minor === true) return;
+  $("agePanel").classList.add("show");
+}
+$("ageYes").addEventListener("click", ()=>{
+  S.ageOK = true; save();
+  $("agePanel").classList.remove("show");
+  setTimeout(maybeFirstCatch, 4000);
+});
+$("ageNo").addEventListener("click", ()=>{
+  S.minor = true; save();
+  $("agePanel").classList.remove("show");
+});
+/* 第一只纸萤火虫(PM条款):入夜先收到,再谈给予;池空宁缺毋假 */
+let firstCatchTriedThisSession = false;
+async function maybeFirstCatch(){
+  if(!poolReady() || firstCatchTriedThisSession || !S.joined) return;
+  firstCatchTriedThisSession = true;
+  const rows = await poolRPC("catch_paper", {p_client: S.cid});
+  if(rows && rows.length){
+    const r = rows[0];
+    papers.push({
+      x: Math.random()<0.5 ? -50 : W+50, y: rand(H*0.25, H*0.55),
+      vx: 0.6*(Math.random()<0.5?1:-1), vy: 0.05,
+      seed: rand(0,999), phase: rand(0,7),
+      mode: "in", age: 0, catchable: true,
+      data: { text: r.content, mood: r.mood, from: "来自一个真人 · 已飞了 " + r.waited_hours + " 小时", poolId: r.id, real: true }
+    });
+    if(papers[papers.length-1].x > 0 && papers[papers.length-1].x < W){} else if(papers[papers.length-1].x < 0){ papers[papers.length-1].vx = Math.abs(papers[papers.length-1].vx); } else { papers[papers.length-1].vx = -Math.abs(papers[papers.length-1].vx); }
+  }
+}
+/* 回声轮询:真人收下了你的话 */
+async function pollEchoes(){
+  if(!poolReady()) return;
+  const rows = await poolRPC("my_papers", {p_client: S.cid});
+  if(!Array.isArray(rows)) return;
+  let dirty = false;
+  for(const r of rows){
+    if(S.echoSeen[r.id]) continue;
+    if(r.state === "caught"){
+      S.echoSeen[r.id] = 1; dirty = true;
+      addLight(8);
+      whisperToast("你放飞的那句话,被一个<b>真人</b>收下了。" +
+        (r.echo ? "<br><span style='font-size:12px;color:var(--ink-faint)'>TA 让它带回:「" + esc(r.echo) + "」</span>" : ""), 8000);
+    }else if(r.state === "watchman"){
+      S.echoSeen[r.id] = 1; dirty = true;
+      whisperToast("你的纸萤火虫飞了很久。守夜人收存了它。<br><span class='ai'>— 守夜人 · AI</span>", 6600);
+    }
+  }
+  if(dirty){
+    const keys = Object.keys(S.echoSeen);
+    if(keys.length > 60) for(const k of keys.slice(0, keys.length-60)) delete S.echoSeen[k];
+    save();
+  }
+}
+setInterval(()=>{ if(!document.hidden) pollEchoes(); }, 90e3);
+setTimeout(()=>{ pollEchoes(); maybeFirstCatch(); ensureAgeGate(); }, 12e3);
+
+/* ---------- 「带一句话」交互壳(圆桌决议 10;档案名:灯下絮语,夜空里不立碑)----------
+   主语反转:TA 主动佩戴;一晚一句,天亮即散;含着的光→停3秒提示→按住听(松手即停)→离开/陪坐 */
+let wearMode = false, listenFly = null, listenTimer = null;
+watchman.wornText = "今晚也有人没睡。我陪着。";
+watchman.wornAI = true;
+function restoreWorn(){
+  if(me && S.worn && S.worn.date === todayStr()) me.wornText = S.worn.text;
+}
+restoreWorn();
+$("demoWear").addEventListener("click", ()=>{
+  if(!me){ whisperToast("<span style='font-size:12px;color:var(--ink-faint)'>先成为一点光,才有话可带。</span>", 4200); return; }
+  wearMode = true;
+  writePanel.querySelector("h3").textContent = "写下今晚想带在身上的一句话。天亮就散。";
+  $("writeGo").textContent = "带 上";
+  writePanel.classList.add("show"); paperText.focus();
+});
+function resetWriteMode(){
+  wearMode = false;
+  writePanel.querySelector("h3").textContent = "写下一句话,折成纸萤火虫,放它去飞。";
+  $("writeGo").textContent = "放 飞";
+}
+function openListen(f){
+  listenFly = f;
+  $("listenTitle").innerHTML = f.wornAI
+    ? '守夜人今晚带着一句话 <span class="aiBadge">AI · 不是真人</span>'
+    : "TA 今晚带着一句话。";
+  $("listenMeta").textContent = f.wornAI ? "— 守夜人 · AI" : "来自一只匿名的萤火虫 · 天亮即散";
+  const lt = $("listenText");
+  lt.textContent = "";
+  $("listenPanel").classList.add("show");
+  const chars = Array.from("「" + f.wornText + "」");
+  let idx = 0;
+  clearInterval(listenTimer);
+  listenTimer = setInterval(()=>{           /* 逐字浮现,像呼吸的节奏 */
+    if(idx < chars.length) lt.textContent += chars[idx++];
+    else clearInterval(listenTimer);
+  }, 110);
+}
+$("listenLeave").addEventListener("click", ()=>{
+  clearInterval(listenTimer);
+  $("listenPanel").classList.remove("show");
+  listenFly = null;
+});
+$("listenSit").addEventListener("click", ()=>{
+  clearInterval(listenTimer);
+  $("listenPanel").classList.remove("show");
+  if(me && listenFly){ me.sitWith = {fly: listenFly, until: performance.now() + 60e3}; me.distract = null; }
+  whisperToast("你落在了 TA 旁边。<br><span style='font-size:11px;color:var(--ink-faint)'>不用说话。在,就是回应。</span>", 6200);
+  listenFly = null;
+});
+
+/* ---------- 光粒蝠鲼·潮生版(圆桌决议 10)----------
+   不可召唤、无按钮、无计数;粒子从「呼吸的地层」升起聚形;
+   对活动的指尖好奇、绕游;会自己失去兴趣离开;点击=放它走(散开沉回地层)。零解释文案。 */
+const PM_N = MOBILE ? 240 : 600;
+let pmState = "dormant";     // dormant | rising | formed | leaving | scatter
+let pmParticles = null;
+let pmc = null;              // 蝠鲼中心 {x,y,heading,seed,span,age,boredAt,orbitPrev,orbitAcc,scatterAt}
+let tideBoost = false, pmNextChance = 0;
+const PM_TEMPLATE = [];
+(function buildPMTemplate(){
+  for(let i=0;i<PM_N;i++){
+    const r = Math.random();
+    if(r < 0.7){
+      const side = Math.random()<0.5 ? -1 : 1;
+      const u = Math.pow(Math.random(), 0.8);
+      const spread = Math.random();
+      PM_TEMPLATE.push({
+        x: 0.34 - u*0.58 + spread*0.16*(1-u),
+        y: side * u * 0.6 * (0.35 + 0.65*spread),
+        side, u, depth: 0.35 + 0.65*Math.random(), part: "wing"
+      });
+    }else if(r < 0.82){
+      const u = Math.random();
+      PM_TEMPLATE.push({x: 0.45 - u*0.85, y: (Math.random()-0.5)*0.09, side:0, u, depth: 0.55+0.45*Math.random(), part:"body"});
+    }else if(r < 0.94){
+      const u = Math.random();
+      PM_TEMPLATE.push({x: -0.42 - u*0.75, y: 0, side:0, u, depth: 0.4+0.3*Math.random(), part:"tail"});
+    }else{
+      const side = Math.random()<0.5 ? -1 : 1;
+      PM_TEMPLATE.push({x: 0.5 + Math.random()*0.16, y: side*(0.05+Math.random()*0.06), side, u: Math.random(), depth: 0.6, part:"fin"});
+    }
+  }
+})();
+function pmRise(){
+  const span = clamp(Math.min(W,H)*0.5, 220, 400);   /* 粒子密度:太大摊薄,封顶 */
+  pmc = {
+    x: rand(W*0.3, W*0.7), y: H + span*0.4,
+    heading: -Math.PI/2, seed: rand(0,99),
+    span, age: 0,
+    boredAt: performance.now() + rand(45e3, 80e3),
+    orbitPrev: null, orbitAcc: 0, scatterAt: 0
+  };
+  if(!pmParticles){
+    pmParticles = [];
+    for(let i=0;i<PM_N;i++) pmParticles.push({x:0,y:0,vx:0,vy:0,a:0});
+  }
+  for(let i=0;i<PM_N;i++){
+    const p = pmParticles[i];
+    p.x = rand(0,W); p.y = H + rand(10, 120);   /* 从地层升起 */
+    p.vx = 0; p.vy = 0; p.a = 0;
+  }
+  pmState = "rising";
+  tideBoost = false;
+}
+const _pmT = {x:0, y:0};
+function pmTargetOf(i, t){
+  const T = PM_TEMPLATE[i];
+  const span = pmc.span;
+  const flap = Math.sin(t*1.4 + pmc.seed);
+  let ty = T.y;
+  if(T.part==="wing") ty = T.y * (1 + 0.32*flap*Math.sin(T.u*2.1 - t*2.3));
+  else if(T.part==="tail") ty = Math.sin(T.u*5 - t*3.2 + pmc.seed) * 0.06 * T.u * 1.4;
+  const cos = Math.cos(pmc.heading), sin = Math.sin(pmc.heading);
+  const lx = T.x*span, ly = ty*span;
+  _pmT.x = pmc.x + lx*cos - ly*sin;
+  _pmT.y = pmc.y + lx*sin + ly*cos;
+  return _pmT;
+}
+function pmScatter(tx, ty){
+  if(pmState !== "formed" && pmState !== "rising") return false;
+  for(let i=0;i<PM_N;i++){
+    const p = pmParticles[i];
+    const dx = p.x - tx, dy = p.y - ty, d = Math.hypot(dx,dy) || 1;
+    const imp = 260 * Math.exp(-d/260) + 40;
+    p.vx = (dx/d)*imp + rand(-30,30);
+    p.vy = (dy/d)*imp + rand(-30,30) - 20;
+  }
+  pmState = "scatter";
+  pmc.scatterAt = performance.now();
+  haptic(10);
+  worldEvents.nextAt = performance.now() + 9000;   /* 散开后的一拍留白 */
+  return true;
+}
+function updatePM(t, dt){
+  if(pmState === "dormant"){
+    const nowMs = performance.now();
+    if(nowMs > pmNextChance){
+      pmNextChance = nowMs + 60e3;
+      const chance = tideBoost ? 0.55 : 0.03;      /* 涨潮概率化,永无计数 */
+      if(!lowFX && !REDUCED && skyT < 0.3 && !manta && Math.random() < chance) pmRise();
+    }
+    return;
+  }
+  if(lowFX && pmState !== "scatter"){ pmScatter(pmc.x, pmc.y); }   /* 掉帧:退潮,回线条版世界 */
+  pmc.age += dt;
+  const spd = 52;
+  if(pmState === "rising"){
+    /* 上浮:航向是有界摆动而非随机游走,保证一定会醒到水面 */
+    pmc.heading = -Math.PI/2 + (noise1(pmc.seed, t*0.15)-0.5)*0.7;
+    const riseSpd = 95;
+    pmc.x += Math.cos(pmc.heading)*riseSpd*dt;
+    pmc.y += Math.sin(pmc.heading)*riseSpd*dt;
+    if(pmc.y < H*0.52){ pmState = "formed"; }
+  }else if(pmState === "formed"){
+    const nowMs = performance.now();
+    let steered = false;
+    if(mouse.inside && dist(mouse.x, mouse.y, pmc.x, pmc.y) < 420){
+      /* 好奇:绕指尖游;静止的指尖,它贴得更近 */
+      const stillNow = (nowMs - mouse.movedAt) > 2600;
+      const R = stillNow ? 95 : 160;
+      const dx = mouse.x - pmc.x, dy = mouse.y - pmc.y, d = Math.hypot(dx,dy)||1;
+      const radial = clamp((d - R)/140, -1, 1);
+      const wantX = -dy/d + (dx/d)*radial;
+      const wantY =  dx/d + (dy/d)*radial;
+      const want = Math.atan2(wantY, wantX);
+      let dh = want - pmc.heading;
+      while(dh > Math.PI) dh -= 2*Math.PI;
+      while(dh < -Math.PI) dh += 2*Math.PI;
+      pmc.heading += clamp(dh, -1.4*dt, 1.4*dt);
+      steered = true;
+      /* 圈数由它定:绕满 2-3 圈就失去兴趣 */
+      const ang = Math.atan2(dy, dx);
+      if(pmc.orbitPrev !== null){
+        let da = ang - pmc.orbitPrev;
+        while(da > Math.PI) da -= 2*Math.PI;
+        while(da < -Math.PI) da += 2*Math.PI;
+        pmc.orbitAcc += Math.abs(da);
+      }
+      pmc.orbitPrev = ang;
+      if(pmc.orbitAcc > rand(4,6)*Math.PI) pmc.boredAt = Math.min(pmc.boredAt, nowMs + 3000);
+    }else{
+      pmc.orbitPrev = null;
+    }
+    if(!steered) pmc.heading += (noise1(pmc.seed, t*0.08)-0.5)*0.9*dt;
+    pmc.x += Math.cos(pmc.heading)*spd*dt;
+    pmc.y += Math.sin(pmc.heading)*spd*dt;
+    /* 边界:柔性折返 */
+    if(pmc.x < pmc.span*0.3) pmc.heading = lerp(pmc.heading, 0, 0.04);
+    if(pmc.x > W - pmc.span*0.3) pmc.heading = lerp(pmc.heading, Math.PI, 0.04);
+    if(pmc.y < pmc.span*0.25) pmc.heading = lerp(pmc.heading, Math.PI/2, 0.04);
+    if(pmc.y > H - pmc.span*0.2) pmc.heading = lerp(pmc.heading, -Math.PI/2, 0.04);
+    if(nowMs > pmc.boredAt) pmState = "leaving";    /* 它自己失去兴趣了 */
+  }else if(pmState === "leaving"){
+    /* 沉回地层:慢一点、暖一点,像退潮,不像熄灭 */
+    pmc.heading = lerp(pmc.heading, Math.PI/2, 0.02);
+    pmc.x += Math.cos(pmc.heading)*spd*0.7*dt;
+    pmc.y += Math.sin(pmc.heading)*spd*0.9*dt;
+    if(pmc.y > H + pmc.span*0.6){ pmState = "dormant"; pmc = null; return; }
+  }else if(pmState === "scatter"){
+    if(performance.now() - pmc.scatterAt > 4600){ pmState = "dormant"; pmc = null; return; }
+  }
+  /* 粒子物理 */
+  const envelope = pmState==="rising" ? Math.min(1, pmc.age/2.6)
+                 : pmState==="leaving" ? clamp(1 - (pmc.y - H*0.55)/(H*0.5), 0, 1)
+                 : 1;
+  for(let i=0;i<PM_N;i++){
+    const p = pmParticles[i];
+    if(pmState === "scatter"){
+      p.vx *= 0.985; p.vy = p.vy*0.985 + 24*dt;    /* 缓缓沉回 */
+      p.x += p.vx*dt; p.y += p.vy*dt;
+      p.a = Math.max(0, p.a - dt*0.26);
+    }else{
+      const tg = pmTargetOf(i, t);
+      const k = 5.5, c = 4.2;
+      p.vx += ((tg.x - p.x)*k - p.vx*c)*dt;
+      p.vy += ((tg.y - p.y)*k - p.vy*c)*dt;
+      p.x += p.vx*dt; p.y += p.vy*dt;
+      p.a += (envelope - p.a)*dt*1.6;
+    }
+  }
+}
+function drawPM(t){
+  if(pmState === "dormant" || !pmParticles) return;
+  for(let i=0;i<PM_N;i++){
+    const p = pmParticles[i];
+    if(p.a <= 0.01) continue;
+    const T = PM_TEMPLATE[i];
+    const flick = 0.7 + 0.3*Math.sin(t*2.4 + i*0.7);
+    ctx.globalAlpha = clamp(p.a * (0.3 + 0.7*T.depth) * flick * (1-skyT*0.95), 0, 1);
+    const s = (2.2 + 3.4*T.depth);                  /* 伪3D:深度→大小与亮度 */
+    ctx.drawImage(TEX.me, p.x - s, p.y - s, s*2, s*2);   /* 暖色:它是呼吸的沉积,不是AI */
+  }
+}
+
+/* ---------- P0.75 · 同一片潮水:同屏双指本地演示(圆桌决议 11)----------
+   无主第三空间:潮水把两个人冲到同一片夜空。没有主人,没有客人。
+   不传光标,传化身——TA 那只一步之遥、会分心的萤火虫,就是 TA 的身体(烂笔,好伴)。
+   词汇四则:和(涟漪相遇成晕)/ 同息(双人同频,喂给大潮)/ 共掬(两侧停三秒,搁浅者自浮)/ 接扬(风接住风)。
+   离开=退潮,永不出现「对方已离开」。真联网是 P1:Supabase Realtime 一潮即焚;WebRTC P2P 永久否决(IP 即门牌)。 */
+let tide = null;                 // {t0, phase:'rising'|'open'|'ebb', ebbT0, strandDone}
+let tideLevel = 0;               // 0..1 水位
+const mouse2 = {x:-9999, y:-9999, movedAt:0, inside:false, t:0};
+let ghost2Until = 0;
+const gesture2 = {down:false, pid:null, startX:0, startY:0, startT:0, moved:false, glow:false, vel:[]};
+let peer = null;
+let stillNearest2 = null;
+const blooms = [];               // 「和」的光晕 {x,y,born,small}
+let strand = null;               // 「共掬」的搁浅小蝠鲼
+let tideGlowLeftB = 0;           // B 的潮内荧光(不动每日配额)
+let tideSyncShown = false, tideAloneShown = false, tideTossShown = false;
+let syncGlow = 0;                // 同息:湖底地层透亮程度
+const TIDE_RISE_MS = 6000, TIDE_OPEN_MS = 150e3, TIDE_EBB_MS = 10e3;   /* 演示潮:约2.5分钟;正式版约6分钟 */
+
+function tideStart(){
+  if(tide) return;
+  if(!me){ whisperToast("<span style='font-size:12px;color:var(--ink-faint)'>先成为一点光,潮水才知道往哪里送人。</span>", 4200); return; }
+  tide = { t0: performance.now(), phase:"rising", strandDone:false };
+  tideGlowLeftB = 10;
+  tideSyncShown = tideAloneShown = tideTossShown = false;
+  strand = null; syncGlow = 0; blooms.length = 0;
+  if(glowAvailToday() < 6){ S.glowLeft = 6; save(); }   /* 演示便利:潮里总该有一捧荧光可扬 */
+  $("demoTide").textContent = "≈ 退 潮";
+  whisperToast("潮水漫了上来。<br><span style='font-size:11px;color:var(--ink-faint)'>把屏幕放在两个人中间——另一根手指落下的地方,就是 TA。</span>", 7500);
+}
+function tideEbb(){
+  if(!tide || tide.phase==="ebb") return;
+  tide.phase = "ebb"; tide.ebbT0 = performance.now();
+  /* 退潮没有告别语。夜空继续活着。 */
+}
+function tideEnd(){
+  tide = null; tideLevel = 0; strand = null; blooms.length = 0; syncGlow = 0;
+  removePeer();
+  mouse2.inside = false; mouse2.x = mouse2.y = -9999;
+  gesture2.down = false; gesture2.pid = null; gesture2.glow = false;
+  ghost2Until = 0; stillNearest2 = null;
+  $("demoTide").textContent = "≈ 同一片潮水(双指)";
+}
+function bornPeer(x){
+  if(peer) return;
+  peer = makeFly("peer");
+  peer.x = clamp(x, 40, W-40); peer.y = H + 20;   /* 从潮水里浮上来 */
+  peer.depth = 1; peer.size = 38; peer.base = 0.62; peer.fade = 1;
+  flies.push(peer);
+  haptic(8); tone(430, 0.5, 0.018, "sine", 40);
+}
+function removePeer(){
+  if(!peer) return;
+  const i = flies.indexOf(peer);
+  if(i >= 0) flies.splice(i, 1);
+  peer = null;
+}
+
+/* --- B 的指针(潮水期间,第二根手指) --- */
+function tideDown(e){
+  if(gesture2.down || tide.phase==="ebb") return;   /* 第三根手指:夜空看不见它 */
+  gesture2.down = true; gesture2.pid = e.pointerId;
+  gesture2.moved = false; gesture2.glow = false;
+  gesture2.startX = e.clientX; gesture2.startY = e.clientY; gesture2.startT = performance.now();
+  gesture2.vel = [{t:performance.now(), x:e.clientX, y:e.clientY}];
+  mouse2.x = e.clientX; mouse2.y = e.clientY; mouse2.t = performance.now();
+  mouse2.movedAt = performance.now(); mouse2.inside = true;
+  ghost2Until = 0;
+  if(!peer) bornPeer(e.clientX);
+  else if(peer.ebb){ peer.ebb = false; peer.fade = 1; }   /* 同屏演示宽容:潮水又把 TA 送了回来 */
+}
+function tideMove(e){
+  const now = performance.now();
+  const px = mouse2.x, py = mouse2.y, pt = mouse2.t || now;
+  mouse2.x = e.clientX; mouse2.y = e.clientY; mouse2.t = now; mouse2.inside = true;
+  gesture2.vel.push({t:now, x:e.clientX, y:e.clientY});
+  while(gesture2.vel.length && now - gesture2.vel[0].t > 120) gesture2.vel.shift();
+  const dtm = (now - pt)/1000;
+  if(dtm > 0.004){
+    const vx = (e.clientX-px)/dtm, vy = (e.clientY-py)/dtm;
+    const sp = Math.hypot(vx, vy);
+    if(sp > 20 && sp < 4000) splatField(e.clientX, e.clientY, vx, vy);   /* TA 的抚:同一片水 */
+    if(sp > 550) tideToss("B", e.clientX, e.clientY, vx, vy);
+  }
+  if(Math.hypot(e.clientX-gesture2.startX, e.clientY-gesture2.startY) > 22){   /* 拇指抖动阈值,同 A */
+    gesture2.moved = true; mouse2.movedAt = now;
+  }
+}
+function tideUp(e){
+  const now = performance.now();
+  mouse2.x = e.clientX; mouse2.y = e.clientY; mouse2.inside = true;
+  mouse2.movedAt = now - 1400;
+  ghost2Until = now + 12000;                      /* 幽灵存在:抬手后 TA 仍在那里 12 秒 */
+  if(gesture2.glow){ tideReleaseGlow(); }
+  else if(!gesture2.moved && now - gesture2.startT < 300){
+    /* B 的触:涟漪同权 */
+    ripples.push({x:e.clientX, y:e.clientY, born: now/1000, owner:"B"});
+    if(ripples.length > 10) ripples.shift();
+    vibrate(6);
+    if((pmState==="formed"||pmState==="rising") && pmc && dist(e.clientX,e.clientY,pmc.x,pmc.y) < pmc.span*0.62) pmScatter(e.clientX, e.clientY);
+  }
+  gesture2.down = false; gesture2.pid = null; gesture2.glow = false;
+}
+function gest2Velocity(){
+  const now = performance.now();
+  const pts = gesture2.vel.filter(p => now-p.t <= 90);
+  if(pts.length < 2) return {x:0, y:0, speed:0};
+  const a = pts[0], b = pts[pts.length-1];
+  const dt = (b.t-a.t)/1000 || 1e-3;
+  return {x:(b.x-a.x)/dt, y:(b.y-a.y)/dt, speed:Math.hypot((b.x-a.x)/dt,(b.y-a.y)/dt)};
+}
+
+/* --- B 的荧光:从 TA 化身的掌心浮出(双向同权) --- */
+function tideGlowPalm(){
+  if(!peer) return;
+  const n = tideGlowLeftB;
+  for(let i=0;i<n;i++){
+    glowSeeds.push({
+      mode:"palm", owner:"B", x: peer.x, y: peer.y, vx:0, vy:0,
+      seed: rand(0,999), ang: i/n*Math.PI*2, target:null, windUntil:0, dead:false
+    });
+  }
+}
+function tideReleaseGlow(){
+  const palm = glowSeeds.filter(s => s.mode==="palm" && s.owner==="B");
+  if(!palm.length) return;
+  const v = gest2Velocity();
+  const targets = pickDimFlies(palm.length);
+  const t0 = performance.now()/1000;
+  palm.forEach((s,i)=>{
+    s.mode = "wind";
+    s.vx = clamp(v.x, -500, 500)*rand(0.35, 0.85);
+    s.vy = clamp(v.y, -500, 500)*rand(0.35, 0.85) - 40;
+    s.windUntil = t0 + rand(1.0, 2.8);
+    s.target = targets[i % targets.length];
+  });
+  tideGlowLeftB = 0;
+}
+
+/* --- 接扬:你扬散的风,TA 顺势再扬一次 --- */
+function tideToss(owner, x, y, vx, vy){
+  if(!tide) return;
+  let caught = 0, cx = 0, cy = 0;
+  const t0 = performance.now()/1000;
+  for(const s of glowSeeds){
+    if(s.mode!=="wind" || s.owner===owner || s.caughtBy===owner) continue;
+    if(dist(x, y, s.x, s.y) > 130) continue;
+    s.vx = clamp(vx, -500, 500)*rand(0.4, 0.8);
+    s.vy = clamp(vy, -500, 500)*rand(0.4, 0.8) - 50;
+    s.windUntil = t0 + rand(1.4, 3.0);
+    s.caughtBy = owner;
+    caught++; cx += s.x; cy += s.y;
+  }
+  if(caught){
+    blooms.push({x: cx/caught, y: cy/caught, born: t0, small:true});
+    tone(660, 0.4, 0.018, "sine", 80); haptic(8);
+    if(!tideTossShown){ tideTossShown = true; whisperToast("风接住了风。", 4600); }
+  }
+}
+
+/* --- 每帧:潮位、和、同息、共掬、退潮 --- */
+function updateTide(now, t, dt){
+  if(!tide) return;
+  if(ghost2Until && now > ghost2Until){ mouse2.inside = false; ghost2Until = 0; }
+
+  if(tide.phase==="rising"){
+    tideLevel = Math.min(1, (now - tide.t0)/TIDE_RISE_MS);
+    if(tideLevel >= 1) tide.phase = "open";
+  }else if(tide.phase==="open"){
+    if(now - tide.t0 > TIDE_RISE_MS + TIDE_OPEN_MS) tideEbb();
+  }else{
+    tideLevel = Math.max(0, 1 - (now - tide.ebbT0)/TIDE_EBB_MS);
+    if(peer && !peer.ebb){ peer.ebb = true; peer.exitDir = peer.x < W/2 ? -1 : 1; }
+    if(tideLevel <= 0){ tideEnd(); return; }
+  }
+
+  /* B 的手离开超过幽灵时长:TA 的化身随水线退远——没有一句话 */
+  if(peer && !peer.ebb && !mouse2.inside && !gesture2.down){
+    peer.ebb = true; peer.exitDir = peer.x < W/2 ? -1 : 1;
+  }
+  if(peer && peer.ebb && peer.fade !== undefined && peer.fade <= 0) removePeer();
+
+  /* 和:两个人的涟漪相遇处,开出一圈更亮的光晕——那圈光谁的都不是 */
+  for(let i=0;i<ripples.length;i++){
+    const a = ripples[i];
+    if(a.met) continue;
+    for(let j=i+1;j<ripples.length;j++){
+      const b = ripples[j];
+      if(b.met || !a.owner || !b.owner || a.owner===b.owner) continue;
+      const d = dist(a.x, a.y, b.x, b.y);
+      if(d < 60) continue;
+      const fa = (t - a.born)*140, fb = (t - b.born)*140;
+      if(fa > 8 && fb > 8 && fa < d && fb < d && fa + fb >= d){
+        a.met = b.met = true;
+        const k = fa/(fa+fb);
+        const px = a.x + (b.x-a.x)*k, py = a.y + (b.y-a.y)*k;
+        blooms.push({x:px, y:py, born:t});
+        haptic(10); tone(520, 0.7, 0.02, "sine", 70);
+        for(const f of flies){ if(dist(f.x,f.y,px,py) < 120) f.phaseNudge += 1.6; }
+        break;
+      }
+    }
+  }
+
+  /* 同息:两枚指尖同时「停」,两个化身的呼吸渐渐合拍(Kuramoto 两人版)
+     按住空旷处的「潮汐呼吸」也算停——把手指搁在夜空上,正是两个人一起安静的样子 */
+  const stillA = mouse.inside && (now - mouse.movedAt) > 2600 && !gesture.held
+                 && (!gesture.heldGlow || gesture.heldGlow==="breath");
+  const stillB = mouse2.inside && (now - mouse2.movedAt) > 2600 && !gesture2.glow;
+  if(tide.phase==="open" && me && peer && !peer.ebb && stillA && stillB){
+    const dTheta = Math.sin(peer.theta - me.theta);
+    me.theta   += 0.45*dTheta*dt;
+    peer.theta -= 0.45*dTheta*dt;
+    const bAvg = (me.breath + peer.breath)/2;
+    me.breath   += (bAvg - me.breath)*dt*0.4;
+    peer.breath += (bAvg - peer.breath)*dt*0.4;
+    if(Math.abs(dTheta) < 0.18){
+      syncGlow = Math.min(1, syncGlow + dt*0.22);
+      if(syncGlow > 0.65 && !tideSyncShown){
+        tideSyncShown = true;
+        tideBoost = true;   /* 两个人的同时性,喂给集体的潮 */
+        whisperToast("你们在一起呼吸。", 5200);
+      }
+    }
+  }else{
+    syncGlow = Math.max(0, syncGlow - dt*0.08);
+  }
+
+  /* 共掬:罕见事件——搁浅在浅滩的小蝠鲼 */
+  if(tide.phase==="open" && !strand && !tide.strandDone && peer && !peer.ebb
+     && now - tide.t0 > 45e3 && Math.random() < dt/25){
+    strand = { x: rand(W*0.3, W*0.7), y: H - 44, hold:0, aloneT:0, tremble:0, state:"beached", riseT:0, seed: rand(0,9) };
+    whisperToast("浅滩上,有什么搁浅了。", 5600);
+  }
+  if(strand){
+    if(strand.state==="beached"){
+      const nearA = mouse.inside && dist(mouse.x, mouse.y, strand.x, strand.y) < 150;
+      const nearB = mouse2.inside && dist(mouse2.x, mouse2.y, strand.x, strand.y) < 150;
+      const holdA = nearA && (now - mouse.movedAt) > 1000;
+      const holdB = nearB && (now - mouse2.movedAt) > 1000;
+      const opposite = nearA && nearB && (mouse.x - strand.x)*(mouse2.x - strand.x) < 0;
+      if(opposite && holdA && holdB){
+        /* 是「停」,不是按:你们不是合力抬它,是一起安静到它敢动 */
+        strand.hold += dt; strand.tremble = Math.max(0, strand.tremble - dt*2);
+        if(strand.hold > 3){
+          strand.state = "rising"; tide.strandDone = true;
+          haptic(14); tone(290, 1.4, 0.025, "sine", 90);
+        }
+      }else{
+        strand.hold = Math.max(0, strand.hold - dt*1.5);
+        if((holdA || holdB) && !(holdA && holdB)){
+          strand.aloneT += dt;
+          strand.tremble = Math.min(1, strand.tremble + dt);
+          if(strand.aloneT > 3.5 && !tideAloneShown){
+            tideAloneShown = true;
+            whisperToast("一个人的光,推不动它。", 5200);
+          }
+        }else{
+          strand.tremble = Math.max(0, strand.tremble - dt*2);
+        }
+      }
+    }else{
+      strand.riseT += dt;
+      /* 它借着两点光缓缓浮起、游走:路过的萤火虫被轻轻拨亮 */
+      for(const f of flies){ if(dist(f.x, f.y, strand.x, strand.y - 24*strand.riseT) < 90) f.phaseNudge += 0.8*dt; }
+      if(strand.riseT > 7.5) strand = null;
+    }
+  }
+}
+
+/* --- 潮水与地层的绘制 --- */
+function drawTideWater(t){
+  if(tideLevel <= 0.001) return;
+  const wy = H - tideLevel*(H*0.14);
+  const g = ctx.createLinearGradient(0, wy-30, 0, H);
+  g.addColorStop(0, "rgba(90,160,175,0)");
+  g.addColorStop(0.25, "rgba(90,160,175," + (0.10*tideLevel).toFixed(3) + ")");
+  g.addColorStop(1, "rgba(60,120,150," + (0.16*tideLevel).toFixed(3) + ")");
+  ctx.fillStyle = g; ctx.fillRect(0, wy-30, W, H-wy+30);
+  /* 水线:轻轻起伏 */
+  ctx.strokeStyle = "rgba(170,220,230," + (0.12*tideLevel).toFixed(3) + ")";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for(let x=0; x<=W; x+=14){
+    const y = wy + Math.sin(x*0.02 + t*0.9)*2.4 + Math.sin(x*0.007 - t*0.5)*3.2;
+    if(x===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  }
+  ctx.stroke();
+  /* 同息:湖底地层微微透亮 */
+  if(syncGlow > 0.01){
+    const gg = ctx.createLinearGradient(0, H-64, 0, H);
+    gg.addColorStop(0, "rgba(255,220,160,0)");
+    gg.addColorStop(1, "rgba(255,214,150," + (0.14*syncGlow).toFixed(3) + ")");
+    ctx.fillStyle = gg; ctx.fillRect(0, H-64, W, 64);
+  }
+}
+function drawBlooms(t){
+  for(let i=blooms.length-1;i>=0;i--){
+    const b = blooms[i];
+    const age = t - b.born, dur = b.small ? 1.6 : 3;
+    const life = 1 - age/dur;
+    if(life <= 0){ blooms.splice(i,1); continue; }
+    const r = (b.small ? 10 : 16) + age*(b.small ? 26 : 40);
+    ctx.globalAlpha = clamp(life*(b.small ? 0.3 : 0.5)*(1-skyT*0.9), 0, 1);
+    ctx.drawImage(TEX.human, b.x-r, b.y-r, r*2, r*2);
+    ctx.globalAlpha = clamp(life*0.35*(1-skyT*0.9), 0, 1);
+    ctx.strokeStyle = "rgba(235,245,220,0.8)";
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(b.x, b.y, r*0.8, 0, 7); ctx.stroke();
+  }
+}
+function drawStrand(t){
+  if(!strand) return;
+  const s = strand;
+  let x = s.x, y = s.y, a = 0.42, flap = 0.06*Math.sin(t*0.9 + s.seed);
+  if(s.state==="beached"){
+    x += s.tremble*Math.sin(t*26)*1.4;                    /* 它动了一下,又落回去 */
+    a = 0.36 + 0.08*Math.sin(t*1.1 + s.seed) + Math.min(s.hold, 3)*0.06;
+  }else{
+    const rt = s.riseT;
+    y -= 24*rt + 8*rt*rt;
+    x += Math.sin(rt*1.2 + s.seed)*14*rt;
+    flap = Math.sin(t*3.4)*0.4*Math.min(1, rt);
+    a = clamp(0.55 - rt*0.07, 0, 1);
+  }
+  a *= (1 - skyT*0.9);
+  if(a <= 0.01) return;
+  const span = 34;
+  ctx.globalAlpha = a;
+  ctx.strokeStyle = "rgba(160,210,220,0.9)";
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  /* 两翼:压弯的弧;搁浅时几乎贴地,浮起时会扇动 */
+  ctx.moveTo(x - span, y - span*0.34*(0.25 + flap));
+  ctx.quadraticCurveTo(x - span*0.4, y + 4, x, y);
+  ctx.quadraticCurveTo(x + span*0.4, y + 4, x + span, y - span*0.34*(0.25 + flap));
+  /* 尾 */
+  ctx.moveTo(x, y);
+  ctx.quadraticCurveTo(x + 6, y + 10, x + 2, y + 17);
+  ctx.stroke();
+  /* 身体中心一点微光 */
+  ctx.globalAlpha = a*0.6;
+  ctx.drawImage(TEX.watch, x-9, y-6, 18, 18);
+}
+
+$("demoTide").addEventListener("click", ()=>{ if(tide) tideEbb(); else tideStart(); });
+
+/* ---------- 关于 ---------- */
+$("about").addEventListener("click", ()=>{
+  whisperToast("萤火虫计划 · P0 氛围原型<br><span style='font-size:11px;color:var(--ink-faint)'>此夜空为单机演示,萤火虫为模拟。正式版里,每一只都是真人——这是宪法,不是愿望。</span>", 8000);
+});
+
+/* ---------- 页面不可见时暂停(省电,不烫手) ---------- */
+document.addEventListener("visibilitychange", ()=>{ last = performance.now(); });
+
+/* 若已入夜世界,安排第一只来信 */
+if(S.joined) scheduleIncoming(45e3);
+</script>
+</body>
+</html>
